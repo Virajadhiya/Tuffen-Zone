@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   Camera,
   Check,
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   autoTransformCoverPhoto,
+  preloadStudioAI,
   renderStudioFromCutout,
   StudioAnglePreset,
   StudioProcessOptions,
@@ -56,6 +58,7 @@ export function CoverStudioUploader({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const lastInputRef = useRef<{ input: Blob | string; rawDisplayUrl: string } | null>(null);
 
   // Studio processing state
   const [rawPreviewUrl, setRawPreviewUrl] = useState<string | null>(null);
@@ -64,6 +67,7 @@ export function CoverStudioUploader({
   const [engineUsed, setEngineUsed] = useState<
     "ai-segmentation" | "smart-edge-cutout" | null
   >(null);
+  const [fallbackReason, setFallbackReason] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
   const [processStage, setProcessStage] = useState("");
   const [photoApproved, setPhotoApproved] = useState(false);
@@ -108,8 +112,18 @@ export function CoverStudioUploader({
     setCameraActive(false);
   }, []);
 
+  const revokePreviewUrl = useCallback((url: string | null) => {
+    if (url && url.startsWith("blob:")) {
+      URL.revokeObjectURL(url);
+    }
+  }, []);
+
   useEffect(() => {
-    return () => stopCamera();
+    // Warm up the Studio AI model & ONNX runtime in the background on mount
+    void preloadStudioAI();
+    return () => {
+      stopCamera();
+    };
   }, [stopCamera]);
 
   async function startCamera() {
@@ -141,9 +155,14 @@ export function CoverStudioUploader({
   }
 
   async function runStudioPipeline(input: Blob | string, rawDisplayUrl: string) {
+    if (rawPreviewUrl && rawPreviewUrl !== rawDisplayUrl) {
+      revokePreviewUrl(rawPreviewUrl);
+    }
+    lastInputRef.current = { input, rawDisplayUrl };
     setRawPreviewUrl(rawDisplayUrl);
     setStudioDataUrl(null);
     setCutoutDataUrl(null);
+    setFallbackReason(null);
     setPhotoApproved(false);
     setShowOriginalCompare(false);
     setPublishSuccess(null);
@@ -159,6 +178,7 @@ export function CoverStudioUploader({
       setCutoutDataUrl(result.cutoutDataUrl);
       setStudioDataUrl(result.studioDataUrl);
       setEngineUsed(result.engine);
+      setFallbackReason(result.fallbackReason ?? null);
     } catch (err) {
       setPublishError(
         err instanceof Error
@@ -209,14 +229,23 @@ export function CoverStudioUploader({
   }
 
   function handleRetake() {
+    revokePreviewUrl(rawPreviewUrl);
+    lastInputRef.current = null;
     setRawPreviewUrl(null);
     setCutoutDataUrl(null);
     setStudioDataUrl(null);
+    setFallbackReason(null);
     setPhotoApproved(false);
     setEngineUsed(null);
     if (inputMode === "camera") {
       void startCamera();
     }
+  }
+
+  async function handleRetryAI() {
+    const saved = lastInputRef.current;
+    if (!saved) return;
+    await runStudioPipeline(saved.input, saved.rawDisplayUrl);
   }
 
   function toggleModelSelection(modelId: string) {
@@ -285,12 +314,16 @@ export function CoverStudioUploader({
       );
 
       // Reset form for next cover scan
+      revokePreviewUrl(rawPreviewUrl);
+      lastInputRef.current = null;
       setTitle("");
       setColorName("");
       setDescription("");
       setRawPreviewUrl(null);
       setCutoutDataUrl(null);
       setStudioDataUrl(null);
+      setFallbackReason(null);
+      setEngineUsed(null);
       setPhotoApproved(false);
       setSelectedModelIds([]);
     } catch {
@@ -385,10 +418,16 @@ export function CoverStudioUploader({
                       : "Studio White-BG Angle"}
                   </span>
                   {engineUsed && !showOriginalCompare && (
-                    <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
+                        engineUsed === "ai-segmentation"
+                          ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                          : "bg-amber-50 border-amber-200 text-amber-800"
+                      }`}
+                    >
                       {engineUsed === "ai-segmentation"
                         ? "AI Cutout"
-                        : "Edge Cutout"}
+                        : "Fallback Edge Cutout"}
                     </span>
                   )}
                 </div>
@@ -410,6 +449,31 @@ export function CoverStudioUploader({
                   </div>
                 )}
               </div>
+
+              {engineUsed === "smart-edge-cutout" && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs text-amber-900">
+                  <div className="flex items-start gap-2 min-w-0 flex-1">
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                    <div>
+                      <p className="font-semibold">
+                        Studio AI fell back to basic edge cutout
+                      </p>
+                      <p className="text-[11px] text-amber-800/90">
+                        {fallbackReason ||
+                          "The AI model took too long or was unreachable."}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleRetryAI()}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-amber-800 transition cursor-pointer"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    Retry AI Cutout
+                  </button>
+                </div>
+              )}
 
               {/* Quick Studio Angle & Lighting Fine-Tuner */}
               <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-3">

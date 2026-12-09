@@ -13,8 +13,41 @@ export interface StudioProcessedResult {
   studioDataUrl: string;
   /** Which segmentation engine was used */
   engine: "ai-segmentation" | "smart-edge-cutout";
+  /** If fallback was used, brief reason why AI segmentation did not complete */
+  fallbackReason?: string;
   width: number;
   height: number;
+}
+
+const STUDIO_AI_BASE_CONFIG = {
+  model: "isnet_fp16" as const,
+  output: {
+    format: "image/png" as const,
+    quality: 0.92,
+  },
+};
+
+let aiPreloadPromise: Promise<void> | null = null;
+
+/**
+ * Warms up the browser-side AI background-removal model & ONNX runtime in the background
+ * so the first cover scan or upload completes quickly without hitting cold-download delays.
+ */
+export function preloadStudioAI(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  if (!aiPreloadPromise) {
+    aiPreloadPromise = (async () => {
+      try {
+        const { preload } = await import("@imgly/background-removal");
+        await preload(STUDIO_AI_BASE_CONFIG);
+      } catch (err) {
+        // Allow future retry if preload fails (e.g. temporary offline state)
+        aiPreloadPromise = null;
+        console.warn("[StudioProcessor] Background AI preload deferred:", err);
+      }
+    })();
+  }
+  return aiPreloadPromise;
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -69,8 +102,144 @@ async function downscaleSource(input: Blob | string, maxDim = 1280): Promise<Blo
 }
 
 /**
- * Fallback background removal using border color sampling + BFS flood-fill + soft alpha feathering.
- * Runs instantaneously in pure Canvas if the AI WASM model is unavailable offline.
+ * Cleans up an RGBA cutout: removes faint semi-transparent haze, drops tiny disconnected
+ * background islands (stray leaves/shadows), and crispens the subject alpha ramp.
+ */
+async function refineCutoutAlpha(cutoutDataUrl: string): Promise<string> {
+  const img = await loadImage(cutoutDataUrl);
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return cutoutDataUrl;
+  ctx.drawImage(img, 0, 0, w, h);
+
+  const imageData = ctx.getImageData(0, 0, w, h);
+  const data = imageData.data;
+  const total = w * h;
+
+  // 1. Connected-component analysis on foreground pixels (alpha >= 44)
+  const labels = new Int32Array(total);
+  const queue = new Int32Array(total);
+  const compSizes: number[] = [0]; // 1-indexed component pixel counts
+  let currentLabel = 0;
+
+  for (let i = 0; i < total; i++) {
+    if (labels[i] !== 0 || data[i * 4 + 3] < 44) continue;
+    currentLabel++;
+    let head = 0;
+    let tail = 0;
+    labels[i] = currentLabel;
+    queue[tail++] = i;
+    let size = 0;
+
+    while (head < tail) {
+      const p = queue[head++];
+      size++;
+      const x = p % w;
+      const y = (p - x) / w;
+
+      if (x > 0) {
+        const n = p - 1;
+        if (labels[n] === 0 && data[n * 4 + 3] >= 44) {
+          labels[n] = currentLabel;
+          queue[tail++] = n;
+        }
+      }
+      if (x < w - 1) {
+        const n = p + 1;
+        if (labels[n] === 0 && data[n * 4 + 3] >= 44) {
+          labels[n] = currentLabel;
+          queue[tail++] = n;
+        }
+      }
+      if (y > 0) {
+        const n = p - w;
+        if (labels[n] === 0 && data[n * 4 + 3] >= 44) {
+          labels[n] = currentLabel;
+          queue[tail++] = n;
+        }
+      }
+      if (y < h - 1) {
+        const n = p + w;
+        if (labels[n] === 0 && data[n * 4 + 3] >= 44) {
+          labels[n] = currentLabel;
+          queue[tail++] = n;
+        }
+      }
+    }
+    compSizes.push(size);
+  }
+
+  // Find dominant subject component
+  let maxSize = 0;
+  let mainLabel = 0;
+  for (let lbl = 1; lbl < compSizes.length; lbl++) {
+    if (compSizes[lbl] > maxSize) {
+      maxSize = compSizes[lbl];
+      mainLabel = lbl;
+    }
+  }
+
+  // Keep the primary cover plus any substantial detached part (>= 20% of primary area)
+  const keepLabel = new Uint8Array(compSizes.length);
+  if (mainLabel > 0) {
+    for (let lbl = 1; lbl < compSizes.length; lbl++) {
+      if (lbl === mainLabel || compSizes[lbl] >= maxSize * 0.2) {
+        keepLabel[lbl] = 1;
+      }
+    }
+  }
+
+  // 2. Apply island removal + clean alpha decontamination ramp
+  for (let i = 0; i < total; i++) {
+    const aIdx = i * 4 + 3;
+    const a = data[aIdx];
+
+    if (a < 26) {
+      data[aIdx] = 0;
+      continue;
+    }
+
+    const lbl = labels[i];
+    if (mainLabel > 0 && lbl !== 0 && !keepLabel[lbl]) {
+      data[aIdx] = 0;
+      continue;
+    }
+
+    // Remove isolated semi-transparent wisps not adjacent to a kept foreground component
+    if (mainLabel > 0 && lbl === 0) {
+      const x = i % w;
+      const y = (i - x) / w;
+      const nearKept =
+        (x > 0 && keepLabel[labels[i - 1]]) ||
+        (x < w - 1 && keepLabel[labels[i + 1]]) ||
+        (y > 0 && keepLabel[labels[i - w]]) ||
+        (y < h - 1 && keepLabel[labels[i + w]]);
+      if (!nearKept) {
+        data[aIdx] = 0;
+        continue;
+      }
+    }
+
+    // Crispen subject edge while keeping smooth 1px anti-aliasing
+    if (a >= 195) {
+      data[aIdx] = 255;
+    } else {
+      data[aIdx] = Math.round(((a - 26) / (195 - 26)) * 255);
+    }
+  }
+
+  ctx.putImageData(imageData, 0, 0);
+  return canvas.toDataURL("image/png");
+}
+
+/**
+ * Fallback background removal for offline environments:
+ * Uses multi-palette border sampling + Sobel edge-aware flood-fill + connected-component isolation.
  */
 async function smartEdgeCutoutFallback(blob: Blob): Promise<string> {
   const url = URL.createObjectURL(blob);
@@ -87,76 +256,121 @@ async function smartEdgeCutoutFallback(blob: Blob): Promise<string> {
 
     const imageData = ctx.getImageData(0, 0, w, h);
     const data = imageData.data;
+    const total = w * h;
 
-    // Sample border ring pixels to estimate dominant background color
-    let sumR = 0;
-    let sumG = 0;
-    let sumB = 0;
-    let count = 0;
-    const step = Math.max(1, Math.floor(Math.min(w, h) / 40));
+    // 1. Build a multi-color border palette (quantized 24-step RGB buckets) instead of a single mean
+    const buckets = new Map<number, { r: number; g: number; b: number; count: number }>();
+    const borderDepth = Math.max(4, Math.round(Math.min(w, h) * 0.03));
+    const step = Math.max(1, Math.floor(Math.min(w, h) / 80));
+
+    const addSample = (x: number, y: number) => {
+      const idx = (y * w + x) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+      const existing = buckets.get(key);
+      if (existing) {
+        existing.r += r;
+        existing.g += g;
+        existing.b += b;
+        existing.count++;
+      } else {
+        buckets.set(key, { r, g, b, count: 1 });
+      }
+    };
 
     for (let x = 0; x < w; x += step) {
-      for (const y of [0, 2, h - 3, h - 1]) {
-        if (y < 0 || y >= h) continue;
-        const idx = (y * w + x) * 4;
-        sumR += data[idx];
-        sumG += data[idx + 1];
-        sumB += data[idx + 2];
-        count++;
+      for (let dy = 0; dy < borderDepth; dy += 2) {
+        addSample(x, dy);
+        addSample(x, h - 1 - dy);
       }
     }
     for (let y = 0; y < h; y += step) {
-      for (const x of [0, 2, w - 3, w - 1]) {
-        if (x < 0 || x >= w) continue;
-        const idx = (y * w + x) * 4;
-        sumR += data[idx];
-        sumG += data[idx + 1];
-        sumB += data[idx + 2];
-        count++;
+      for (let dx = 0; dx < borderDepth; dx += 2) {
+        addSample(dx, y);
+        addSample(w - 1 - dx, y);
       }
     }
 
-    const bgR = sumR / Math.max(1, count);
-    const bgG = sumG / Math.max(1, count);
-    const bgB = sumB / Math.max(1, count);
+    const bgPalette = Array.from(buckets.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 14)
+      .map((entry) => ({
+        r: entry.r / entry.count,
+        g: entry.g / entry.count,
+        b: entry.b / entry.count,
+      }));
 
-    const visited = new Uint8Array(w * h);
-    const isBg = new Uint8Array(w * h);
-    const queue = new Int32Array(w * h);
+    const minPaletteDist = (pIdx: number) => {
+      const i = pIdx * 4;
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      let best = Infinity;
+      for (let k = 0; k < bgPalette.length; k++) {
+        const c = bgPalette[k];
+        const dr = r - c.r;
+        const dg = g - c.g;
+        const db = b - c.b;
+        const d = Math.sqrt(dr * dr + dg * dg + db * db);
+        if (d < best) best = d;
+      }
+      return best;
+    };
+
+    // 2. Compute luminance & Sobel gradient magnitude to stop flood-fill at crisp object boundaries
+    const luma = new Float32Array(total);
+    for (let i = 0; i < total; i++) {
+      const i4 = i * 4;
+      luma[i] = 0.299 * data[i4] + 0.587 * data[i4 + 1] + 0.114 * data[i4 + 2];
+    }
+
+    const edgeMag = new Float32Array(total);
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = y * w + x;
+        const gx =
+          -luma[p - w - 1] +
+          luma[p - w + 1] -
+          2 * luma[p - 1] +
+          2 * luma[p + 1] -
+          luma[p + w - 1] +
+          luma[p + w + 1];
+        const gy =
+          -luma[p - w - 1] -
+          2 * luma[p - w] -
+          luma[p - w + 1] +
+          luma[p + w - 1] +
+          2 * luma[p + w] +
+          luma[p + w + 1];
+        edgeMag[p] = Math.hypot(gx, gy) * 0.25;
+      }
+    }
+
+    // 3. Edge-aware BFS flood-fill seeded from all 4 outer borders
+    const visited = new Uint8Array(total);
+    const isBg = new Uint8Array(total);
+    const queue = new Int32Array(total);
     let head = 0;
     let tail = 0;
 
-    const colorDist = (pIdx: number) => {
-      const i = pIdx * 4;
-      const dr = data[i] - bgR;
-      const dg = data[i + 1] - bgG;
-      const db = data[i + 2] - bgB;
-      return Math.sqrt(dr * dr + dg * dg + db * db);
+    const seedBorder = (p: number) => {
+      if (visited[p]) return;
+      if (minPaletteDist(p) < 76) {
+        visited[p] = 1;
+        isBg[p] = 1;
+        queue[tail++] = p;
+      }
     };
 
-    const seedThreshold = 58;
-    const growThreshold = 46;
-
-    // Seed all 4 edges
     for (let x = 0; x < w; x++) {
-      for (const y of [0, h - 1]) {
-        const p = y * w + x;
-        if (!visited[p] && colorDist(p) < seedThreshold) {
-          visited[p] = 1;
-          isBg[p] = 1;
-          queue[tail++] = p;
-        }
-      }
+      seedBorder(x);
+      seedBorder((h - 1) * w + x);
     }
     for (let y = 0; y < h; y++) {
-      for (const x of [0, w - 1]) {
-        const p = y * w + x;
-        if (!visited[p] && colorDist(p) < seedThreshold) {
-          visited[p] = 1;
-          isBg[p] = 1;
-          queue[tail++] = p;
-        }
-      }
+      seedBorder(y * w);
+      seedBorder(y * w + (w - 1));
     }
 
     while (head < tail) {
@@ -178,16 +392,19 @@ async function smartEdgeCutoutFallback(blob: Blob): Promise<string> {
       for (const n of neighbors) {
         if (n < 0 || visited[n]) continue;
         visited[n] = 1;
+        if (edgeMag[n] > 42) continue;
+
         const n4 = n * 4;
         const localDiff = Math.hypot(data[n4] - pR, data[n4 + 1] - pG, data[n4 + 2] - pB);
-        if (colorDist(n) < growThreshold || (localDiff < 16 && colorDist(n) < 75)) {
+        const palDist = minPaletteDist(n);
+        if (palDist < 48 || (localDiff < 24 && palDist < 84)) {
           isBg[n] = 1;
           queue[tail++] = n;
         }
       }
     }
 
-    // Apply alpha with 1px soft feather along foreground boundary
+    // 4. Apply alpha with 1px soft feather along foreground boundary
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const p = y * w + x;
@@ -207,7 +424,7 @@ async function smartEdgeCutoutFallback(blob: Blob): Promise<string> {
     }
 
     ctx.putImageData(imageData, 0, 0);
-    return canvas.toDataURL("image/png");
+    return await refineCutoutAlpha(canvas.toDataURL("image/png"));
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -314,11 +531,16 @@ export async function renderStudioFromCutout(
     outW * 0.65
   );
   bgGlow.addColorStop(0, "rgba(255,255,255,1)");
-  bgGlow.addColorStop(1, options.backgroundTone === "soft-alabaster" ? "rgba(241,245,249,0.75)" : "rgba(255,255,255,1)");
+  bgGlow.addColorStop(
+    1,
+    options.backgroundTone === "soft-alabaster"
+      ? "rgba(241,245,249,0.75)"
+      : "rgba(255,255,255,1)"
+  );
   ctx.fillStyle = bgGlow;
   ctx.fillRect(0, 0, outW, outH);
 
-  // Fit subject neatly inside studio safe zone (~64% height)
+  // Fit subject neatly inside studio safe zone (~68% height)
   const maxSubjectW = outW * 0.54;
   const maxSubjectH = outH * 0.68;
   const scale = Math.min(maxSubjectW / subject.width, maxSubjectH / subject.height);
@@ -453,10 +675,71 @@ export async function renderStudioFromCutout(
 }
 
 /**
+ * Runs AI background segmentation with real progress updates and a stall-aware timeout
+ * (never killing an actively downloading model early).
+ */
+async function runBackgroundAIWithProgress(
+  workingBlob: Blob,
+  onStageChange?: (stage: string) => void
+): Promise<Blob> {
+  const { removeBackground } = await import("@imgly/background-removal");
+
+  let lastProgressAt = Date.now();
+  const startedAt = Date.now();
+  const STALL_MS = 45000;
+  const MAX_TOTAL_MS = 120000;
+
+  return new Promise<Blob>((resolve, reject) => {
+    let settled = false;
+
+    const watchdog = setInterval(() => {
+      if (settled) return;
+      const now = Date.now();
+      if (now - lastProgressAt > STALL_MS) {
+        settled = true;
+        clearInterval(watchdog);
+        reject(new Error("AI model download stalled (no progress for 45s)."));
+      } else if (now - startedAt > MAX_TOTAL_MS) {
+        settled = true;
+        clearInterval(watchdog);
+        reject(new Error("AI background removal timed out."));
+      }
+    }, 1000);
+
+    removeBackground(workingBlob, {
+      ...STUDIO_AI_BASE_CONFIG,
+      progress: (key, current, total) => {
+        lastProgressAt = Date.now();
+        if (key.startsWith("fetch:") && total > 0) {
+          const pct = Math.min(99, Math.round((current / total) * 100));
+          onStageChange?.(`Loading Studio AI model (${pct}%)...`);
+        } else if (key === "compute:inference") {
+          onStageChange?.("Isolating phone cover from background...");
+        } else if (key === "compute:mask") {
+          onStageChange?.("Refining cutout edges...");
+        }
+      },
+    })
+      .then((blob) => {
+        if (settled) return;
+        settled = true;
+        clearInterval(watchdog);
+        resolve(blob);
+      })
+      .catch((err) => {
+        if (settled) return;
+        settled = true;
+        clearInterval(watchdog);
+        reject(err);
+      });
+  });
+}
+
+/**
  * Full automated pipeline:
  * 1. Downscale raw photo for fast processing
- * 2. Auto-remove background (ML WASM primary + smart edge-cutout fallback)
- * 3. Auto-orient, apply studio lighting, 3D product angle & pure white background
+ * 2. Auto-remove background (ML WASM primary + edge-aware multi-palette fallback)
+ * 3. Refine mask, auto-orient, apply studio lighting, 3D product angle & pure white background
  */
 export async function autoTransformCoverPhoto(
   input: Blob | string,
@@ -472,20 +755,20 @@ export async function autoTransformCoverPhoto(
 
   let cutoutDataUrl = "";
   let engine: StudioProcessedResult["engine"] = "ai-segmentation";
+  let fallbackReason: string | undefined;
 
   try {
     onStageChange?.("Removing background with Studio AI...");
-    const { removeBackground } = await import("@imgly/background-removal");
-    const resultBlob = await Promise.race([
-      removeBackground(workingBlob, {
-        output: { format: "image/png", quality: 0.92 },
-      }),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("AI model timeout")), 25000)
-      ),
-    ]);
-    cutoutDataUrl = await blobToDataUrl(resultBlob);
-  } catch {
+    const resultBlob = await runBackgroundAIWithProgress(workingBlob, onStageChange);
+    const rawCutoutUrl = await blobToDataUrl(resultBlob);
+    onStageChange?.("Cleaning up cutout edges...");
+    cutoutDataUrl = await refineCutoutAlpha(rawCutoutUrl);
+  } catch (err) {
+    console.error("[StudioProcessor] AI background removal failed:", err);
+    fallbackReason =
+      err instanceof Error
+        ? err.message
+        : "Studio AI model could not be loaded.";
     onStageChange?.("Applying smart edge isolation...");
     engine = "smart-edge-cutout";
     cutoutDataUrl = await smartEdgeCutoutFallback(workingBlob);
@@ -498,6 +781,7 @@ export async function autoTransformCoverPhoto(
     cutoutDataUrl,
     studioDataUrl,
     engine,
+    fallbackReason,
     width: 840,
     height: 1000,
   };
