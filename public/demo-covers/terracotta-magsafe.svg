@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 820" width="700" height="820">
+  <defs>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <linearGradient id="case-grad" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#C25B44"/>
+      <stop offset="100%" stop-color="#8C3B2B"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0.6">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="floor-shadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0F172A" stop-opacity="0.24"/>
+      <stop offset="65%" stop-color="#0F172A" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="drop" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="16" dy="26" stdDeviation="20" flood-color="#0F172A" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <!-- Pure White Studio Background -->
+  <rect width="700" height="820" fill="#FFFFFF"/>
+
+  <!-- Soft Studio Contact Floor Shadow -->
+  <ellipse cx="360" cy="726" rx="190" ry="28" fill="url(#floor-shadow)"/>
+
+  <!-- 3D Studio Product Angle Transform -->
+  <g transform="translate(22, 16) rotate(-7 350 400) skewX(2)" filter="url(#drop)">
+    <!-- 3D Extruded Side Edge -->
+    <rect x="208" y="108" width="286" height="580" rx="50" fill="#63261B"/>
+
+    <!-- Side Tactile Buttons -->
+    <rect x="190" y="218" width="8" height="44" rx="4" fill="#63261B"/>
+    <rect x="190" y="278" width="8" height="44" rx="4" fill="#63261B"/>
+    <rect x="480" y="250" width="8" height="64" rx="4" fill="#63261B"/>
+
+    <!-- Main Cover Body -->
+    <rect x="195" y="100" width="286" height="580" rx="48" fill="url(#case-grad)" stroke="#63261B" stroke-width="3"/>
+
+    <!-- Pattern / Texture -->
+    
+
+    <!-- Specular Studio Highlight -->
+    <rect x="195" y="100" width="286" height="580" rx="48" fill="url(#sheen)"/>
+
+    <!-- Inner Bevel Rim -->
+    <rect x="201" y="106" width="274" height="568" rx="43" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.5"/>
+
+    <!-- MagSafe Ring if applicable -->
+    
+      <g opacity="0.88">
+        <circle cx="338" cy="415" r="76" fill="none" stroke="#262626" stroke-width="14"/>
+        <rect x="331" y="505" width="14" height="36" rx="7" fill="#262626"/>
+      </g>
+    
+
+    <!-- Camera Island -->
+    
+      <g transform="translate(338, 210)">
+        <circle cx="0" cy="0" r="76" fill="#63261B" stroke="#FDE8E1" stroke-opacity="0.45" stroke-width="3"/>
+        <circle cx="0" cy="0" r="64" fill="#111318"/>
+        <circle cx="-23" cy="-20" r="16" fill="#05070A" stroke="#334155" stroke-width="2.5"/>
+        <circle cx="23" cy="-20" r="16" fill="#05070A" stroke="#334155" stroke-width="2.5"/>
+        <circle cx="-23" cy="23" r="16" fill="#05070A" stroke="#334155" stroke-width="2.5"/>
+        <circle cx="23" cy="23" r="11" fill="#FEF3C7" opacity="0.9"/>
+      </g>
+    
+  </g>
+</svg>

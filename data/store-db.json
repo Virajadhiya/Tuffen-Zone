@@ -1,0 +1,491 @@
+{
+  "settings": {
+    "storeName": "Tuffen Zone",
+    "tagline": "Curated Studio Phone Covers — Try & Buy In-Store",
+    "announcement": "New Drops Available In-Store • Select Your Phone Model to Explore",
+    "address": "Shop 14, Ground Floor, Tech Galleria, MG Road",
+    "city": "Bengaluru",
+    "phone": "+91 98765 43210",
+    "whatsapp": "919876543210",
+    "instagram": "@tuffenzone.store",
+    "hours": "Mon – Sun · 10:30 AM – 9:30 PM",
+    "mapsUrl": "https://maps.google.com/?q=MG+Road+Bengaluru",
+    "accentColor": "#111827",
+    "codePrefix": "TZ"
+  },
+  "models": [
+    {
+      "id": "iphone-16-pro-max",
+      "brand": "Apple",
+      "name": "iPhone 16 Pro Max",
+      "series": "iPhone 16",
+      "popular": true
+    },
+    {
+      "id": "iphone-16-pro",
+      "brand": "Apple",
+      "name": "iPhone 16 Pro",
+      "series": "iPhone 16",
+      "popular": true
+    },
+    {
+      "id": "iphone-16",
+      "brand": "Apple",
+      "name": "iPhone 16",
+      "series": "iPhone 16",
+      "popular": true
+    },
+    {
+      "id": "iphone-15-pro-max",
+      "brand": "Apple",
+      "name": "iPhone 15 Pro Max",
+      "series": "iPhone 15",
+      "popular": true
+    },
+    {
+      "id": "iphone-15-pro",
+      "brand": "Apple",
+      "name": "iPhone 15 Pro",
+      "series": "iPhone 15"
+    },
+    {
+      "id": "iphone-15",
+      "brand": "Apple",
+      "name": "iPhone 15",
+      "series": "iPhone 15",
+      "popular": true
+    },
+    {
+      "id": "iphone-14-pro-max",
+      "brand": "Apple",
+      "name": "iPhone 14 Pro Max",
+      "series": "iPhone 14"
+    },
+    {
+      "id": "iphone-14",
+      "brand": "Apple",
+      "name": "iPhone 14",
+      "series": "iPhone 14"
+    },
+    {
+      "id": "iphone-13",
+      "brand": "Apple",
+      "name": "iPhone 13",
+      "series": "iPhone 13"
+    },
+    {
+      "id": "galaxy-s25-ultra",
+      "brand": "Samsung",
+      "name": "Galaxy S25 Ultra",
+      "series": "Galaxy S",
+      "popular": true
+    },
+    {
+      "id": "galaxy-s24-ultra",
+      "brand": "Samsung",
+      "name": "Galaxy S24 Ultra",
+      "series": "Galaxy S",
+      "popular": true
+    },
+    {
+      "id": "galaxy-s24",
+      "brand": "Samsung",
+      "name": "Galaxy S24",
+      "series": "Galaxy S"
+    },
+    {
+      "id": "galaxy-s23-ultra",
+      "brand": "Samsung",
+      "name": "Galaxy S23 Ultra",
+      "series": "Galaxy S"
+    },
+    {
+      "id": "galaxy-z-flip-6",
+      "brand": "Samsung",
+      "name": "Galaxy Z Flip 6",
+      "series": "Galaxy Z"
+    },
+    {
+      "id": "galaxy-a55",
+      "brand": "Samsung",
+      "name": "Galaxy A55 5G",
+      "series": "Galaxy A"
+    },
+    {
+      "id": "oneplus-13",
+      "brand": "OnePlus",
+      "name": "OnePlus 13",
+      "series": "Flagship",
+      "popular": true
+    },
+    {
+      "id": "oneplus-12",
+      "brand": "OnePlus",
+      "name": "OnePlus 12",
+      "series": "Flagship"
+    },
+    {
+      "id": "oneplus-12r",
+      "brand": "OnePlus",
+      "name": "OnePlus 12R",
+      "series": "R Series"
+    },
+    {
+      "id": "oneplus-nord-4",
+      "brand": "OnePlus",
+      "name": "OnePlus Nord 4",
+      "series": "Nord"
+    },
+    {
+      "id": "vivo-x200-pro",
+      "brand": "Vivo",
+      "name": "Vivo X200 Pro",
+      "series": "X Series",
+      "popular": true
+    },
+    {
+      "id": "vivo-v40-pro",
+      "brand": "Vivo",
+      "name": "Vivo V40 Pro",
+      "series": "V Series"
+    },
+    {
+      "id": "vivo-t3-ultra",
+      "brand": "Vivo",
+      "name": "Vivo T3 Ultra",
+      "series": "T Series"
+    },
+    {
+      "id": "oppo-find-x8",
+      "brand": "Oppo",
+      "name": "Oppo Find X8",
+      "series": "Find",
+      "popular": true
+    },
+    {
+      "id": "oppo-reno-12-pro",
+      "brand": "Oppo",
+      "name": "Oppo Reno 12 Pro",
+      "series": "Reno"
+    },
+    {
+      "id": "xiaomi-14-ultra",
+      "brand": "Xiaomi",
+      "name": "Xiaomi 14 Ultra",
+      "series": "14 Series"
+    },
+    {
+      "id": "redmi-note-14-pro-plus",
+      "brand": "Xiaomi",
+      "name": "Redmi Note 14 Pro+",
+      "series": "Redmi Note"
+    },
+    {
+      "id": "nothing-phone-2a-plus",
+      "brand": "Nothing",
+      "name": "Nothing Phone (2a) Plus",
+      "series": "Phone (2a)",
+      "popular": true
+    },
+    {
+      "id": "nothing-phone-2",
+      "brand": "Nothing",
+      "name": "Nothing Phone (2)",
+      "series": "Phone (2)"
+    },
+    {
+      "id": "pixel-9-pro-xl",
+      "brand": "Google",
+      "name": "Pixel 9 Pro XL",
+      "series": "Pixel 9",
+      "popular": true
+    },
+    {
+      "id": "pixel-9",
+      "brand": "Google",
+      "name": "Pixel 9",
+      "series": "Pixel 9"
+    }
+  ],
+  "covers": [
+    {
+      "id": "cov-tz-101",
+      "designCode": "TZ-101",
+      "title": "Obsidian Weave 600D Aramid",
+      "style": "Aramid",
+      "colorName": "Stealth Carbon",
+      "description": "Ultra-slim aerospace-grade aramid fiber shell with precision anodized camera bezel and hidden MagSafe array.",
+      "highlights": [
+        "0.9mm Ultra-Slim",
+        "MagSafe Compatible",
+        "Micro-Textured Grip"
+      ],
+      "modelIds": [
+        "iphone-16-pro-max",
+        "iphone-16-pro",
+        "iphone-15-pro-max"
+      ],
+      "imageUrl": "/demo-covers/obsidian-aramid.svg",
+      "isNewLaunch": true,
+      "likesCount": 148,
+      "createdAt": "2026-12-07T10:30:00.000Z"
+    },
+    {
+      "id": "cov-tz-102",
+      "designCode": "TZ-102",
+      "title": "Titanium Frost MagSafe Shield",
+      "style": "MagSafe",
+      "colorName": "Frosted Ice",
+      "description": "Translucent matte polycarbonate back paired with shock-absorbing TPU bumpers and strong N52 magnetic alignment ring.",
+      "highlights": [
+        "Anti-Fingerprint Matte",
+        "N52 Magnetic Ring",
+        "2.4m Drop Guard"
+      ],
+      "modelIds": [
+        "iphone-16-pro-max",
+        "iphone-16-pro",
+        "iphone-16",
+        "iphone-15-pro"
+      ],
+      "imageUrl": "/demo-covers/titanium-frost.svg",
+      "isNewLaunch": true,
+      "likesCount": 214,
+      "createdAt": "2026-12-08T08:15:00.000Z"
+    },
+    {
+      "id": "cov-tz-103",
+      "designCode": "TZ-103",
+      "title": "Saddle Atelier Vegan Leather",
+      "style": "Leather",
+      "colorName": "Cognac Tan",
+      "description": "Supple pebble-grain vegan leather wrapped around a rigid frame with machined aluminum tactile buttons and suede interior.",
+      "highlights": [
+        "Suede Inner Lining",
+        "Machined Metal Buttons",
+        "MagSafe Ring"
+      ],
+      "modelIds": [
+        "iphone-16-pro-max",
+        "iphone-15-pro-max",
+        "iphone-15",
+        "galaxy-s24-ultra"
+      ],
+      "imageUrl": "/demo-covers/saddle-leather.svg",
+      "isNewLaunch": false,
+      "likesCount": 186,
+      "createdAt": "2026-12-02T14:00:00.000Z"
+    },
+    {
+      "id": "cov-tz-104",
+      "designCode": "TZ-104",
+      "title": "Glacier Crystal Anti-Yellow",
+      "style": "Transparent",
+      "colorName": "Pure Crystal",
+      "description": "Optical-clarity Bayer TPU + sapphire-coated backplate engineered to resist UV yellowing while showing off original phone color.",
+      "highlights": [
+        "Zero-Yellowing Polymer",
+        "Air-Pocket Corners",
+        "Raised Lens Lip"
+      ],
+      "modelIds": [
+        "iphone-16",
+        "iphone-15",
+        "iphone-14",
+        "iphone-13",
+        "pixel-9"
+      ],
+      "imageUrl": "/demo-covers/glacier-clear.svg",
+      "isNewLaunch": false,
+      "likesCount": 162,
+      "createdAt": "2026-11-28T11:20:00.000Z"
+    },
+    {
+      "id": "cov-tz-105",
+      "designCode": "TZ-105",
+      "title": "Sage Velour Liquid Silicone",
+      "style": "Silicone",
+      "colorName": "Botanical Sage",
+      "description": "Soft-touch triple-layer liquid silicone with velvet microfiber cradle that keeps dust and micro-scratches away.",
+      "highlights": [
+        "Silk-Touch Grip",
+        "Microfiber Cradle",
+        "Full Bottom Coverage"
+      ],
+      "modelIds": [
+        "iphone-16-pro",
+        "iphone-16",
+        "iphone-15",
+        "galaxy-s24",
+        "oneplus-13"
+      ],
+      "imageUrl": "/demo-covers/sage-silicone.svg",
+      "isNewLaunch": true,
+      "likesCount": 129,
+      "createdAt": "2026-12-06T16:45:00.000Z"
+    },
+    {
+      "id": "cov-tz-106",
+      "designCode": "TZ-106",
+      "title": "Apex Armor Dual-Layer",
+      "style": "Rugged",
+      "colorName": "Graphite Slate",
+      "description": "Built for heavy-duty daily protection with reinforced shock-dispersion ribs, ribbed side rails, and precision S-Pen / port cutouts.",
+      "highlights": [
+        "360° Bezel Lip",
+        "Tactile Side Grips",
+        "MIL-STD Shock Tested"
+      ],
+      "modelIds": [
+        "galaxy-s25-ultra",
+        "galaxy-s24-ultra",
+        "galaxy-s23-ultra"
+      ],
+      "imageUrl": "/demo-covers/apex-rugged.svg",
+      "isNewLaunch": true,
+      "likesCount": 175,
+      "createdAt": "2026-12-07T15:10:00.000Z"
+    },
+    {
+      "id": "cov-tz-107",
+      "designCode": "TZ-107",
+      "title": "Cobalt Ripple Studio Edition",
+      "style": "Designer",
+      "colorName": "Electric Cobalt",
+      "description": "Sculpted wave-rib silhouette in satin cobalt finish that adds ergonomic grip and bold editorial character.",
+      "highlights": [
+        "Sculpted Wave Grip",
+        "Satin Anti-Scuff Coat",
+        "Slim Profile"
+      ],
+      "modelIds": [
+        "iphone-16-pro-max",
+        "iphone-16",
+        "oneplus-13",
+        "nothing-phone-2a-plus"
+      ],
+      "imageUrl": "/demo-covers/cobalt-ripple.svg",
+      "isNewLaunch": true,
+      "likesCount": 193,
+      "createdAt": "2026-12-08T06:00:00.000Z"
+    },
+    {
+      "id": "cov-tz-108",
+      "designCode": "TZ-108",
+      "title": "Sandstone Matte Classic",
+      "style": "Matte",
+      "colorName": "Dune Sandstone",
+      "description": "Signature grainy sandstone texture inspired by classic tactile shells—zero smudges, featherlight feel, effortless pocket slide.",
+      "highlights": [
+        "Signature Grain Grip",
+        "Featherlight 24g",
+        "Smudge-Proof"
+      ],
+      "modelIds": [
+        "oneplus-13",
+        "oneplus-12",
+        "oneplus-12r",
+        "oneplus-nord-4"
+      ],
+      "imageUrl": "/demo-covers/sandstone-matte.svg",
+      "isNewLaunch": false,
+      "likesCount": 137,
+      "createdAt": "2026-11-25T09:00:00.000Z"
+    },
+    {
+      "id": "cov-tz-109",
+      "designCode": "TZ-109",
+      "title": "Terracotta Noir MagSafe",
+      "style": "MagSafe",
+      "colorName": "Burnt Terracotta",
+      "description": "Rich terracotta matte shell accented with a contrast charcoal magnetic ring and chamfered camera frame.",
+      "highlights": [
+        "Matte Velvet Coat",
+        "Strong MagSafe Lock",
+        "Raised Camera Guard"
+      ],
+      "modelIds": [
+        "iphone-16-pro",
+        "iphone-15-pro",
+        "vivo-x200-pro",
+        "oppo-find-x8"
+      ],
+      "imageUrl": "/demo-covers/terracotta-magsafe.svg",
+      "isNewLaunch": false,
+      "likesCount": 112,
+      "createdAt": "2026-11-30T12:30:00.000Z"
+    },
+    {
+      "id": "cov-tz-110",
+      "designCode": "TZ-110",
+      "title": "Glyph Halo Clear Bumper",
+      "style": "Transparent",
+      "colorName": "Smoke Rim",
+      "description": "Crystal acrylic rear shield with translucent smoked bumper edges designed to showcase rear LED glyphs and camera rings.",
+      "highlights": [
+        "HD Optical Back",
+        "Shock-Absorbing Rim",
+        "Zero Glyph Glare"
+      ],
+      "modelIds": [
+        "nothing-phone-2a-plus",
+        "nothing-phone-2",
+        "xiaomi-14-ultra",
+        "redmi-note-14-pro-plus"
+      ],
+      "imageUrl": "/demo-covers/glyph-halo.svg",
+      "isNewLaunch": false,
+      "likesCount": 98,
+      "createdAt": "2026-11-22T17:40:00.000Z"
+    },
+    {
+      "id": "cov-tz-111",
+      "designCode": "TZ-111",
+      "title": "Emerald Pearl Marble",
+      "style": "Designer",
+      "colorName": "Jade & Gold Foil",
+      "description": "In-mold laminated emerald marble artwork with subtle metallic veining that never peels or fades under daily wear.",
+      "highlights": [
+        "IMD Fade-Proof Print",
+        "Gloss Ceramic Feel",
+        "Corner Cushioning"
+      ],
+      "modelIds": [
+        "iphone-16",
+        "iphone-15",
+        "galaxy-z-flip-6",
+        "galaxy-a55",
+        "vivo-v40-pro"
+      ],
+      "imageUrl": "/demo-covers/emerald-marble.svg",
+      "isNewLaunch": true,
+      "likesCount": 164,
+      "createdAt": "2026-12-05T13:15:00.000Z"
+    },
+    {
+      "id": "cov-tz-112",
+      "designCode": "TZ-112",
+      "title": "Obsidian Visor Matte",
+      "style": "Matte",
+      "colorName": "Matte Charcoal",
+      "description": "Clean architectural matte shell sculpted specifically around flagship camera visors and circular lens islands.",
+      "highlights": [
+        "Precision Visor Lip",
+        "Anti-Oil Coating",
+        "Wireless Charge Ready"
+      ],
+      "modelIds": [
+        "pixel-9-pro-xl",
+        "pixel-9",
+        "oppo-find-x8",
+        "oppo-reno-12-pro",
+        "vivo-t3-ultra"
+      ],
+      "imageUrl": "/demo-covers/obsidian-visor.svg",
+      "isNewLaunch": false,
+      "likesCount": 109,
+      "createdAt": "2026-11-29T10:00:00.000Z"
+    }
+  ],
+  "userLikes": {}
+}
