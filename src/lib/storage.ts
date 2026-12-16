@@ -35,6 +35,17 @@ function isSupabaseConfigured(): boolean {
   );
 }
 
+function buildSupabaseAuthHeaders(key: string): Record<string, string> {
+  // New Supabase secret keys (`sb_secret_...`) are not JWTs and must only be sent in `apikey`
+  if (key.startsWith("sb_secret_")) {
+    return { apikey: key };
+  }
+  return {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+  };
+}
+
 async function supabaseFetch(
   endpoint: string,
   options: RequestInit = {}
@@ -44,8 +55,7 @@ async function supabaseFetch(
   return fetch(`${baseUrl}${endpoint}`, {
     ...options,
     headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
+      ...buildSupabaseAuthHeaders(key),
       "Content-Type": "application/json",
       ...(options.headers || {}),
     },
@@ -181,8 +191,7 @@ export async function saveImageAsset(
       {
         method: "POST",
         headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`,
+          ...buildSupabaseAuthHeaders(key),
           "Content-Type": mimeType,
           "x-upsert": "true",
         },
@@ -313,8 +322,21 @@ export async function deleteCover(id: string): Promise<boolean> {
   if (isSupabaseConfigured()) {
     const res = await supabaseFetch(`/rest/v1/covers?id=eq.${encodeURIComponent(id)}`, {
       method: "DELETE",
+      headers: { Prefer: "return=representation" },
     });
-    return res.ok;
+    if (!res.ok) return false;
+    const deleted = (await res.json()) as Array<{ image_url?: string }>;
+    const imgUrl = deleted[0]?.image_url;
+    const marker = "/storage/v1/object/public/cover-images/";
+    if (imgUrl && imgUrl.includes(marker)) {
+      const filename = imgUrl.split(marker)[1];
+      if (filename) {
+        supabaseFetch(`/storage/v1/object/cover-images/${encodeURIComponent(filename)}`, {
+          method: "DELETE",
+        }).catch(() => {});
+      }
+    }
+    return deleted.length > 0;
   }
 
   const db = await readLocalDb();
@@ -395,6 +417,27 @@ export async function toggleCoverLike(
   };
 }
 
+async function ensureSupabaseModelsSeeded(): Promise<void> {
+  const existingRes = await supabaseFetch("/rest/v1/phone_models?select=id&limit=1");
+  if (!existingRes.ok) return;
+  const rows = (await existingRes.json()) as Array<{ id: string }>;
+  if (rows.length === 0) {
+    await supabaseFetch("/rest/v1/phone_models", {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates" },
+      body: JSON.stringify(
+        DEFAULT_PHONE_MODELS.map((m) => ({
+          id: m.id,
+          brand: m.brand,
+          name: m.name,
+          series: m.series ?? null,
+          popular: Boolean(m.popular),
+        }))
+      ),
+    });
+  }
+}
+
 export async function addPhoneModel(input: {
   brand: string;
   name: string;
@@ -417,10 +460,21 @@ export async function addPhoneModel(input: {
   };
 
   if (isSupabaseConfigured()) {
-    await supabaseFetch("/rest/v1/phone_models", {
+    await ensureSupabaseModelsSeeded();
+    const res = await supabaseFetch("/rest/v1/phone_models", {
       method: "POST",
-      body: JSON.stringify(newModel),
+      headers: { Prefer: "resolution=ignore-duplicates" },
+      body: JSON.stringify({
+        id: newModel.id,
+        brand: newModel.brand,
+        name: newModel.name,
+        series: newModel.series ?? null,
+        popular: Boolean(newModel.popular),
+      }),
     });
+    if (!res.ok) {
+      throw new Error(`Failed to add phone model in Supabase: ${await res.text()}`);
+    }
     return newModel;
   }
 
@@ -434,10 +488,14 @@ export async function addPhoneModel(input: {
 
 export async function removePhoneModel(modelId: string): Promise<boolean> {
   if (isSupabaseConfigured()) {
+    await ensureSupabaseModelsSeeded();
     const res = await supabaseFetch(`/rest/v1/phone_models?id=eq.${encodeURIComponent(modelId)}`, {
       method: "DELETE",
+      headers: { Prefer: "return=representation" },
     });
-    return res.ok;
+    if (!res.ok) return false;
+    const deleted = (await res.json()) as Array<{ id: string }>;
+    return deleted.length > 0;
   }
 
   const db = await readLocalDb();
@@ -455,10 +513,14 @@ export async function updateStoreSettings(
   const next: StoreSettings = { ...db.settings, ...patch };
 
   if (isSupabaseConfigured()) {
-    await supabaseFetch("/rest/v1/store_settings?id=eq.default", {
-      method: "PATCH",
-      body: JSON.stringify({ data: next }),
+    const res = await supabaseFetch("/rest/v1/store_settings", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates" },
+      body: JSON.stringify({ id: "default", data: next }),
     });
+    if (!res.ok) {
+      throw new Error(`Failed to save store settings in Supabase: ${await res.text()}`);
+    }
     return next;
   }
 

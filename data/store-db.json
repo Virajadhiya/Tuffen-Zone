@@ -250,7 +250,7 @@
       ],
       "imageUrl": "/demo-covers/titanium-frost.svg",
       "isNewLaunch": true,
-      "likesCount": 214,
+      "likesCount": 215,
       "createdAt": "2026-12-08T08:15:00.000Z"
     },
     {
@@ -273,7 +273,7 @@
       ],
       "imageUrl": "/demo-covers/saddle-leather.svg",
       "isNewLaunch": false,
-      "likesCount": 186,
+      "likesCount": 187,
       "createdAt": "2026-12-02T14:00:00.000Z"
     },
     {
@@ -366,7 +366,7 @@
       ],
       "imageUrl": "/demo-covers/cobalt-ripple.svg",
       "isNewLaunch": true,
-      "likesCount": 193,
+      "likesCount": 194,
       "createdAt": "2026-12-08T06:00:00.000Z"
     },
     {
@@ -487,5 +487,11 @@
       "createdAt": "2026-11-29T10:00:00.000Z"
     }
   ],
-  "userLikes": {}
+  "userLikes": {
+    "8200940889": [
+      "cov-tz-102",
+      "cov-tz-107",
+      "cov-tz-103"
+    ]
+  }
 }

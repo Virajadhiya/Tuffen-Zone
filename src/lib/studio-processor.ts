@@ -11,6 +11,8 @@ export interface StudioProcessedResult {
   cutoutDataUrl: string;
   /** Final white-background studio product photo */
   studioDataUrl: string;
+  /** Clean web-ready encoding of the original photo (no background removal or tilt) */
+  originalDataUrl: string;
   /** Which segmentation engine was used */
   engine: "ai-segmentation" | "smart-edge-cutout";
   /** If fallback was used, brief reason why AI segmentation did not complete */
@@ -70,9 +72,13 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 }
 
 /**
- * Downscale oversized camera photos (e.g. 12MP+) before processing for fast, reliable browser execution.
+ * Downscale oversized camera photos (e.g. 12MP+) before processing for fast, reliable browser execution,
+ * and produce a clean web-ready data URL of the untouched original photo.
  */
-async function downscaleSource(input: Blob | string, maxDim = 1280): Promise<Blob> {
+async function downscaleSource(
+  input: Blob | string,
+  maxDim = 1280
+): Promise<{ workingBlob: Blob; originalDataUrl: string }> {
   const url = typeof input === "string" ? input : URL.createObjectURL(input);
   try {
     const img = await loadImage(url);
@@ -87,13 +93,20 @@ async function downscaleSource(input: Blob | string, maxDim = 1280): Promise<Blo
     if (!ctx) throw new Error("Canvas 2D context unavailable.");
     ctx.drawImage(img, 0, 0, w, h);
 
-    return await new Promise<Blob>((resolve, reject) => {
+    const webp = canvas.toDataURL("image/webp", 0.92);
+    const originalDataUrl = webp.startsWith("data:image/webp")
+      ? webp
+      : canvas.toDataURL("image/jpeg", 0.92);
+
+    const workingBlob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
         (b) => (b ? resolve(b) : reject(new Error("Failed to encode working image."))),
         "image/png",
         0.95
       );
     });
+
+    return { workingBlob, originalDataUrl };
   } finally {
     if (typeof input !== "string") {
       URL.revokeObjectURL(url);
@@ -751,7 +764,7 @@ export async function autoTransformCoverPhoto(
   onStageChange?: (stage: string) => void
 ): Promise<StudioProcessedResult> {
   onStageChange?.("Preparing photo...");
-  const workingBlob = await downscaleSource(input, 1280);
+  const { workingBlob, originalDataUrl } = await downscaleSource(input, 1280);
 
   let cutoutDataUrl = "";
   let engine: StudioProcessedResult["engine"] = "ai-segmentation";
@@ -780,6 +793,7 @@ export async function autoTransformCoverPhoto(
   return {
     cutoutDataUrl,
     studioDataUrl,
+    originalDataUrl,
     engine,
     fallbackReason,
     width: 840,
