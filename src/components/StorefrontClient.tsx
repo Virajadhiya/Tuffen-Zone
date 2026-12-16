@@ -106,11 +106,10 @@ export function StorefrontClient({
     return models.filter((m) => m.brand === heroBrand);
   }, [models, heroBrand, heroModelSearch]);
 
-  // New Launches: Covers flagged as new launch or most recent uploads
+  // New Launches: Only covers explicitly flagged as new launch
   const newLaunches = useMemo(() => {
-    const flagged = covers.filter((c) => c.isNewLaunch);
-    const pool = flagged.length >= 4 ? flagged : covers;
-    return [...pool]
+    return covers
+      .filter((c) => c.isNewLaunch)
       .sort(
         (a, b) =>
           new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -318,9 +317,11 @@ export function StorefrontClient({
 
           {/* Desktop Navigation */}
           <nav className="hidden lg:flex items-center gap-6 text-xs font-semibold text-slate-600">
-            <a href="#new-launches" className="hover:text-slate-950 transition">
-              New Launches
-            </a>
+            {newLaunches.length > 0 && (
+              <a href="#new-launches" className="hover:text-slate-950 transition">
+                New Launches
+              </a>
+            )}
             <a href="#top-liked" className="hover:text-slate-950 transition">
               Top Liked
             </a>
@@ -587,45 +588,47 @@ export function StorefrontClient({
       </section>
 
       {/* NEW LAUNCHES SECTION */}
-      <section
-        id="new-launches"
-        className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-14"
-      >
-        <div className="flex flex-wrap items-end justify-between gap-4 mb-7">
-          <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-emerald-700">
-              <Sparkles className="h-3.5 w-3.5" />
-              Fresh In-Store Drops
-            </span>
-            <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
-              New Launches
-            </h2>
+      {newLaunches.length > 0 && (
+        <section
+          id="new-launches"
+          className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-14"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-7">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-emerald-700">
+                <Sparkles className="h-3.5 w-3.5" />
+                Fresh In-Store Drops
+              </span>
+              <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
+                New Launches
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSortBy("newest");
+                galleryRef.current?.scrollIntoView({ behavior: "smooth" });
+              }}
+              className="text-xs font-semibold text-slate-600 hover:text-slate-950 transition cursor-pointer"
+            >
+              Sort gallery by newest →
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setSortBy("newest");
-              galleryRef.current?.scrollIntoView({ behavior: "smooth" });
-            }}
-            className="text-xs font-semibold text-slate-600 hover:text-slate-950 transition cursor-pointer"
-          >
-            Sort gallery by newest →
-          </button>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {newLaunches.slice(0, 4).map((cover) => (
-            <CoverCard
-              key={`new-${cover.id}`}
-              cover={cover}
-              models={models}
-              isLiked={likedSet.has(cover.id)}
-              onToggleLike={handleToggleLike}
-              onSelectCover={setQuickViewCover}
-            />
-          ))}
-        </div>
-      </section>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {newLaunches.slice(0, 4).map((cover) => (
+              <CoverCard
+                key={`new-${cover.id}`}
+                cover={cover}
+                models={models}
+                isLiked={likedSet.has(cover.id)}
+                onToggleLike={handleToggleLike}
+                onSelectCover={setQuickViewCover}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* TOP LIKED COVERS SECTION */}
       <section
