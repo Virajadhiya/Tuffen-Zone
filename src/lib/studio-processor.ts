@@ -72,10 +72,10 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 }
 
 /**
- * Downscale oversized camera photos (e.g. 12MP+) before processing for fast, reliable browser execution,
+ * Downscale oversized camera photos (e.g. 12MP+) for fast, reliable browser execution,
  * and produce a clean web-ready data URL of the untouched original photo.
  */
-async function downscaleSource(
+export async function prepareOriginalCoverPhoto(
   input: Blob | string,
   maxDim = 1280
 ): Promise<{ workingBlob: Blob; originalDataUrl: string }> {
@@ -755,7 +755,7 @@ async function runBackgroundAIWithProgress(
  * 3. Refine mask, auto-orient, apply studio lighting, 3D product angle & pure white background
  */
 export async function autoTransformCoverPhoto(
-  input: Blob | string,
+  input: Blob | string | { workingBlob: Blob; originalDataUrl: string },
   options: StudioProcessOptions = {
     angle: "hero",
     studioLighting: true,
@@ -764,7 +764,10 @@ export async function autoTransformCoverPhoto(
   onStageChange?: (stage: string) => void
 ): Promise<StudioProcessedResult> {
   onStageChange?.("Preparing photo...");
-  const { workingBlob, originalDataUrl } = await downscaleSource(input, 1280);
+  const { workingBlob, originalDataUrl } =
+    typeof input === "object" && "workingBlob" in input && "originalDataUrl" in input
+      ? input
+      : await prepareOriginalCoverPhoto(input, 1280);
 
   let cutoutDataUrl = "";
   let engine: StudioProcessedResult["engine"] = "ai-segmentation";

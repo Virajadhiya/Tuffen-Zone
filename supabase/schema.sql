@@ -6,6 +6,26 @@ create table if not exists public.store_settings (
   data jsonb not null
 );
 
+insert into public.store_settings (id, data)
+values (
+  'default',
+  '{
+    "storeName": "Tuffen Zone",
+    "tagline": "Curated Studio Phone Covers — Try & Buy In-Store",
+    "announcement": "New Drops Available In-Store • Select Your Phone Model to Explore",
+    "address": "Shop 14, Ground Floor, Tech Galleria, MG Road",
+    "city": "Bengaluru",
+    "phone": "+91 98765 43210",
+    "whatsapp": "919876543210",
+    "instagram": "@tuffenzone.store",
+    "hours": "Mon – Sun · 10:30 AM – 9:30 PM",
+    "mapsUrl": "https://maps.google.com/?q=MG+Road+Bengaluru",
+    "accentColor": "#111827",
+    "codePrefix": "TZ"
+  }'::jsonb
+)
+on conflict (id) do nothing;
+
 create table if not exists public.phone_models (
   id text primary key,
   brand text not null,

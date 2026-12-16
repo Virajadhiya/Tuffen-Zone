@@ -1,12 +1,23 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { DEFAULT_STORE_SETTINGS } from "@/config/store";
+import { getDatabase } from "@/lib/storage";
 
-export const metadata: Metadata = {
-  title: `${DEFAULT_STORE_SETTINGS.storeName} — Curated Phone Covers Showcase`,
-  description:
-    "Explore studio-curated phone covers by phone model, discover new launches, like your favorites, and visit our store for pricing & fitting.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  let storeName = DEFAULT_STORE_SETTINGS.storeName;
+  try {
+    const db = await getDatabase();
+    storeName = db.settings.storeName || storeName;
+  } catch {
+    // Fallback to default store name if storage is unreachable during static fallback
+  }
+
+  return {
+    title: `${storeName} — Curated Phone Covers Showcase`,
+    description:
+      "Explore studio-curated phone covers by phone model, discover new launches, like your favorites, and visit our store for pricing & fitting.",
+  };
+}
 
 export default function RootLayout({
   children,

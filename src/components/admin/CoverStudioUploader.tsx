@@ -16,6 +16,7 @@ import {
 import {
   autoTransformCoverPhoto,
   preloadStudioAI,
+  prepareOriginalCoverPhoto,
   renderStudioFromCutout,
   StudioAnglePreset,
   StudioProcessOptions,
@@ -59,20 +60,22 @@ export function CoverStudioUploader({
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastInputRef = useRef<{ input: Blob | string; rawDisplayUrl: string } | null>(null);
+  const preparedSourceRef = useRef<{ workingBlob: Blob; originalDataUrl: string } | null>(null);
+  const pipelineRunIdRef = useRef(0);
 
   // Studio processing state
   const [rawPreviewUrl, setRawPreviewUrl] = useState<string | null>(null);
   const [originalDataUrl, setOriginalDataUrl] = useState<string | null>(null);
   const [cutoutDataUrl, setCutoutDataUrl] = useState<string | null>(null);
   const [studioDataUrl, setStudioDataUrl] = useState<string | null>(null);
-  const [photoMode, setPhotoMode] = useState<"studio" | "original">("studio");
+  const [photoMode, setPhotoMode] = useState<"studio" | "original">("original");
   const [engineUsed, setEngineUsed] = useState<
     "ai-segmentation" | "smart-edge-cutout" | null
   >(null);
   const [fallbackReason, setFallbackReason] = useState<string | null>(null);
+  const [preparingOriginal, setPreparingOriginal] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [processStage, setProcessStage] = useState("");
-  const [photoApproved, setPhotoApproved] = useState(false);
   const [showOriginalCompare, setShowOriginalCompare] = useState(false);
 
   const [studioOptions, setStudioOptions] = useState<StudioProcessOptions>({
@@ -121,8 +124,6 @@ export function CoverStudioUploader({
   }, []);
 
   useEffect(() => {
-    // Warm up the Studio AI model & ONNX runtime in the background on mount
-    void preloadStudioAI();
     return () => {
       stopCamera();
     };
@@ -156,43 +157,104 @@ export function CoverStudioUploader({
     }
   }
 
-  async function runStudioPipeline(input: Blob | string, rawDisplayUrl: string) {
+  async function loadOriginalPhoto(input: Blob | string, rawDisplayUrl: string) {
     if (rawPreviewUrl && rawPreviewUrl !== rawDisplayUrl) {
       revokePreviewUrl(rawPreviewUrl);
     }
+    pipelineRunIdRef.current += 1;
     lastInputRef.current = { input, rawDisplayUrl };
+    preparedSourceRef.current = null;
     setRawPreviewUrl(rawDisplayUrl);
     setOriginalDataUrl(null);
     setStudioDataUrl(null);
     setCutoutDataUrl(null);
-    setPhotoMode("studio");
+    setEngineUsed(null);
+    setPhotoMode("original");
     setFallbackReason(null);
-    setPhotoApproved(false);
     setShowOriginalCompare(false);
     setPublishSuccess(null);
+    setPublishError(null);
+    setProcessing(false);
+    setProcessStage("");
+    setPreparingOriginal(true);
+
+    try {
+      const prepared = await prepareOriginalCoverPhoto(input, 1280);
+      preparedSourceRef.current = prepared;
+      setOriginalDataUrl(prepared.originalDataUrl);
+    } catch (err) {
+      setPublishError(
+        err instanceof Error
+          ? err.message
+          : "Could not read photo. Please retake or upload a clearer photo."
+      );
+    } finally {
+      setPreparingOriginal(false);
+    }
+  }
+
+  async function runStudioPipeline() {
+    const source = preparedSourceRef.current ?? lastInputRef.current?.input;
+    if (!source) return;
+
+    const runId = ++pipelineRunIdRef.current;
+    void preloadStudioAI();
+    setPhotoMode("studio");
+    setStudioDataUrl(null);
+    setCutoutDataUrl(null);
+    setFallbackReason(null);
+    setShowOriginalCompare(false);
     setPublishError(null);
     setProcessing(true);
 
     try {
       const result = await autoTransformCoverPhoto(
-        input,
+        source,
         studioOptions,
-        (stage) => setProcessStage(stage)
+        (stage) => {
+          if (pipelineRunIdRef.current === runId) {
+            setProcessStage(stage);
+          }
+        }
       );
+      if (pipelineRunIdRef.current !== runId) return;
       setOriginalDataUrl(result.originalDataUrl);
       setCutoutDataUrl(result.cutoutDataUrl);
       setStudioDataUrl(result.studioDataUrl);
       setEngineUsed(result.engine);
       setFallbackReason(result.fallbackReason ?? null);
     } catch (err) {
+      if (pipelineRunIdRef.current !== runId) return;
+      setPhotoMode("original");
       setPublishError(
         err instanceof Error
           ? err.message
-          : "Could not process photo. Please retake or upload a clearer photo."
+          : "Could not transform photo. Original photo is still kept."
       );
     } finally {
-      setProcessing(false);
-      setProcessStage("");
+      if (pipelineRunIdRef.current === runId) {
+        setProcessing(false);
+        setProcessStage("");
+      }
+    }
+  }
+
+  function handleTogglePhotoMode(targetMode: "original" | "studio") {
+    if (targetMode === "original") {
+      if (processing) {
+        pipelineRunIdRef.current += 1;
+        setProcessing(false);
+        setProcessStage("");
+      }
+      setPhotoMode("original");
+      setShowOriginalCompare(false);
+      return;
+    }
+
+    setPhotoMode("studio");
+    setShowOriginalCompare(false);
+    if (!studioDataUrl && !processing) {
+      void runStudioPipeline();
     }
   }
 
@@ -213,7 +275,7 @@ export function CoverStudioUploader({
       canvas.toBlob(resolve, "image/jpeg", 0.92)
     );
     if (blob) {
-      await runStudioPipeline(blob, rawUrl);
+      await loadOriginalPhoto(blob, rawUrl);
     }
   }
 
@@ -221,7 +283,7 @@ export function CoverStudioUploader({
     if (!file) return;
     stopCamera();
     const rawUrl = URL.createObjectURL(file);
-    await runStudioPipeline(file, rawUrl);
+    await loadOriginalPhoto(file, rawUrl);
   }
 
   async function updateStudioOption(patch: Partial<StudioProcessOptions>) {
@@ -234,15 +296,19 @@ export function CoverStudioUploader({
   }
 
   function handleRetake() {
+    pipelineRunIdRef.current += 1;
     revokePreviewUrl(rawPreviewUrl);
     lastInputRef.current = null;
+    preparedSourceRef.current = null;
     setRawPreviewUrl(null);
     setOriginalDataUrl(null);
     setCutoutDataUrl(null);
     setStudioDataUrl(null);
-    setPhotoMode("studio");
+    setPhotoMode("original");
     setFallbackReason(null);
-    setPhotoApproved(false);
+    setPreparingOriginal(false);
+    setProcessing(false);
+    setProcessStage("");
     setEngineUsed(null);
     if (inputMode === "camera") {
       void startCamera();
@@ -250,9 +316,7 @@ export function CoverStudioUploader({
   }
 
   async function handleRetryAI() {
-    const saved = lastInputRef.current;
-    if (!saved) return;
-    await runStudioPipeline(saved.input, saved.rawDisplayUrl);
+    await runStudioPipeline();
   }
 
   function toggleModelSelection(modelId: string) {
@@ -277,14 +341,8 @@ export function CoverStudioUploader({
     const activeImageDataUrl =
       photoMode === "original" ? originalDataUrl : studioDataUrl;
 
-    if (!activeImageDataUrl) {
-      setPublishError("Capture or upload and process a cover photo first.");
-      return;
-    }
-    if (!photoApproved) {
-      setPublishError(
-        "Please click 'Keep Studio' or 'Keep Original' after reviewing the image."
-      );
+    if (!activeImageDataUrl || processing || preparingOriginal) {
+      setPublishError("Upload a cover photo (or wait for processing to finish) first.");
       return;
     }
     if (!title.trim()) {
@@ -324,8 +382,10 @@ export function CoverStudioUploader({
       );
 
       // Reset form for next cover scan
+      pipelineRunIdRef.current += 1;
       revokePreviewUrl(rawPreviewUrl);
       lastInputRef.current = null;
+      preparedSourceRef.current = null;
       setTitle("");
       setColorName("");
       setDescription("");
@@ -333,10 +393,12 @@ export function CoverStudioUploader({
       setOriginalDataUrl(null);
       setCutoutDataUrl(null);
       setStudioDataUrl(null);
-      setPhotoMode("studio");
+      setPhotoMode("original");
       setFallbackReason(null);
       setEngineUsed(null);
-      setPhotoApproved(false);
+      setPreparingOriginal(false);
+      setProcessing(false);
+      setProcessStage("");
       setSelectedModelIds([]);
     } catch {
       setPublishError("Network error while saving cover.");
@@ -361,7 +423,7 @@ export function CoverStudioUploader({
               </h2>
             </div>
 
-            {!studioDataUrl && !processing && (
+            {!originalDataUrl && !preparingOriginal && !processing && (
               <div className="inline-flex rounded-full bg-slate-100 p-1">
                 <button
                   type="button"
@@ -394,247 +456,272 @@ export function CoverStudioUploader({
             )}
           </div>
 
-          {/* STATE 1: Processing Spinner */}
-          {processing && (
+          {/* STATE 1: Preparing Original Photo */}
+          {preparingOriginal && (
             <div className="flex aspect-[4/4.4] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center">
               <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-950 text-white shadow-lg">
                 <Loader2 className="h-7 w-7 animate-spin" />
               </div>
               <p className="mt-5 text-sm font-bold text-slate-950">
-                Transforming Into Studio White-BG Shot...
+                Loading Original Photo...
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                {processStage || "Removing background & applying 3D angle..."}
+                Preparing your photo without background removal or 3D tilt.
               </p>
             </div>
           )}
 
-          {/* STATE 2: Processed Studio Review (Keep or Retake) */}
-          {!processing && studioDataUrl && (
+          {/* STATE 2: Photo Loaded — Keep Original (default) / Studio Mode Toggle */}
+          {!preparingOriginal && (originalDataUrl || processing) && (
             <div className="space-y-4">
-              <div className="relative aspect-[4/4.4] overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                <img
-                  src={
-                    photoMode === "original" || showOriginalCompare
-                      ? originalDataUrl || rawPreviewUrl || studioDataUrl
-                      : studioDataUrl
-                  }
-                  alt={
-                    photoMode === "original"
-                      ? "Original cover photo preview"
-                      : "Processed studio cover preview"
-                  }
-                  className="h-full w-full object-contain p-3"
-                />
-
-                <div className="absolute left-3.5 top-3.5 flex items-center gap-2">
-                  <span className="rounded-full bg-slate-950/90 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+              {/* Prominent Mode Toggle Bar (Keep Original ON by default; Studio OFF until toggled) */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                <div>
+                  <p className="text-xs font-bold text-slate-900">
                     {photoMode === "original"
-                      ? "Original Photo"
-                      : showOriginalCompare
-                        ? "Original Raw Photo"
-                        : "Studio White-BG Angle"}
-                  </span>
-                  {engineUsed && photoMode === "studio" && !showOriginalCompare && (
-                    <span
-                      className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
-                        engineUsed === "ai-segmentation"
-                          ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                          : "bg-amber-50 border-amber-200 text-amber-800"
-                      }`}
-                    >
-                      {engineUsed === "ai-segmentation"
-                        ? "AI Cutout"
-                        : "Fallback Edge Cutout"}
-                    </span>
-                  )}
+                      ? "Keep Original: ON"
+                      : "Studio Mode: ON"}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {photoMode === "original"
+                      ? "Showing original photo. Toggle Studio ON to remove background."
+                      : processing
+                        ? "Transforming original photo into Studio White-BG..."
+                        : "Studio White-BG & 3D angle active."}
+                  </p>
                 </div>
 
-                {rawPreviewUrl && photoMode === "studio" && (
+                <div className="inline-flex items-center rounded-full border border-slate-200 bg-white p-1 shadow-xs">
                   <button
                     type="button"
-                    onClick={() => setShowOriginalCompare((v) => !v)}
-                    className="absolute right-3.5 top-3.5 rounded-full border border-slate-200 bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-700 shadow-sm hover:bg-slate-100 cursor-pointer"
+                    onClick={() => handleTogglePhotoMode("original")}
+                    aria-pressed={photoMode === "original"}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      photoMode === "original"
+                        ? "bg-emerald-600 text-white shadow-sm"
+                        : "text-slate-600 hover:text-slate-950"
+                    }`}
                   >
-                    {showOriginalCompare ? "Show Studio" : "Compare Original"}
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        photoMode === "original" ? "bg-white" : "bg-slate-400"
+                      }`}
+                    />
+                    Keep Original
                   </button>
-                )}
-
-                {photoApproved && (
-                  <div className="absolute bottom-3.5 left-3.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white shadow-md">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    {photoMode === "original"
-                      ? "Original Photo Kept for Upload"
-                      : "Studio Photo Kept for Upload"}
-                  </div>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => handleTogglePhotoMode("studio")}
+                    aria-pressed={photoMode === "studio"}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      photoMode === "studio"
+                        ? "bg-slate-950 text-white shadow-sm"
+                        : "text-slate-600 hover:text-slate-950"
+                    }`}
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    Studio
+                  </button>
+                </div>
               </div>
 
-              {engineUsed === "smart-edge-cutout" && photoMode === "studio" && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs text-amber-900">
-                  <div className="flex items-start gap-2 min-w-0 flex-1">
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">
-                        Studio AI fell back to basic edge cutout
-                      </p>
-                      <p className="text-[11px] text-amber-800/90">
-                        {fallbackReason ||
-                          "The AI model took too long or was unreachable."}
-                      </p>
-                    </div>
+              {/* Processing Spinner (only when admin toggles Studio ON) */}
+              {processing && photoMode === "studio" ? (
+                <div className="flex aspect-[4/4.4] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center">
+                  <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-950 text-white shadow-lg">
+                    <Loader2 className="h-7 w-7 animate-spin" />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleRetryAI()}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-amber-800 transition cursor-pointer"
-                  >
-                    <RefreshCw className="h-3 w-3" />
-                    Retry AI Cutout
-                  </button>
-                </div>
-              )}
-
-              {/* Quick Studio Angle & Lighting Fine-Tuner */}
-              {photoMode === "studio" ? (
-                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      Product Angle
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {(
-                        [
-                          { id: "hero", label: "3D Hero Angle" },
-                          { id: "floating", label: "Floating Tilt" },
-                          { id: "straight", label: "Straight" },
-                        ] as Array<{ id: StudioAnglePreset; label: string }>
-                      ).map((preset) => (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          onClick={() => void updateStudioOption({ angle: preset.id })}
-                          className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                            studioOptions.angle === preset.id
-                              ? "bg-slate-950 text-white"
-                              : "bg-white border border-slate-200 text-slate-600 hover:border-slate-400"
-                          }`}
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
-                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={studioOptions.studioLighting}
-                        onChange={(e) =>
-                          void updateStudioOption({
-                            studioLighting: e.target.checked,
-                          })
-                        }
-                        className="rounded accent-slate-950"
-                      />
-                      Auto Studio Lighting Polish
-                    </label>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void updateStudioOption({
-                          backgroundTone:
-                            studioOptions.backgroundTone === "pure-white"
-                              ? "soft-alabaster"
-                              : "pure-white",
-                        })
-                      }
-                      className="text-xs font-semibold text-slate-600 hover:text-slate-950 cursor-pointer"
-                    >
-                      BG:{" "}
-                      <span className="underline">
-                        {studioOptions.backgroundTone === "pure-white"
-                          ? "Pure #FFFFFF"
-                          : "Soft Alabaster"}
-                      </span>
-                    </button>
-                  </div>
+                  <p className="mt-5 text-sm font-bold text-slate-950">
+                    Transforming Into Studio White-BG Shot...
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {processStage || "Removing background & applying 3D angle..."}
+                  </p>
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-                  <span>
-                    Keeping original photo without white background or 3D tilt.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPhotoMode("studio");
-                      setShowOriginalCompare(false);
-                    }}
-                    className="font-semibold text-slate-900 underline hover:text-slate-700 cursor-pointer"
-                  >
-                    Switch to Studio White-BG
-                  </button>
-                </div>
+                <>
+                  <div className="relative aspect-[4/4.4] overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                    <img
+                      src={
+                        photoMode === "original" || showOriginalCompare
+                          ? originalDataUrl || rawPreviewUrl || ""
+                          : studioDataUrl || originalDataUrl || rawPreviewUrl || ""
+                      }
+                      alt={
+                        photoMode === "original"
+                          ? "Original cover photo preview"
+                          : "Processed studio cover preview"
+                      }
+                      className="h-full w-full object-contain p-3"
+                    />
+
+                    <div className="absolute left-3.5 top-3.5 flex items-center gap-2">
+                      <span className="rounded-full bg-slate-950/90 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+                        {photoMode === "original"
+                          ? "Original Photo"
+                          : showOriginalCompare
+                            ? "Original Raw Photo"
+                            : "Studio White-BG Angle"}
+                      </span>
+                      {engineUsed &&
+                        photoMode === "studio" &&
+                        !showOriginalCompare && (
+                          <span
+                            className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
+                              engineUsed === "ai-segmentation"
+                                ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                                : "bg-amber-50 border-amber-200 text-amber-800"
+                            }`}
+                          >
+                            {engineUsed === "ai-segmentation"
+                              ? "AI Cutout"
+                              : "Fallback Edge Cutout"}
+                          </span>
+                        )}
+                    </div>
+
+                    {originalDataUrl && photoMode === "studio" && studioDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setShowOriginalCompare((v) => !v)}
+                        className="absolute right-3.5 top-3.5 rounded-full border border-slate-200 bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-700 shadow-sm hover:bg-slate-100 cursor-pointer"
+                      >
+                        {showOriginalCompare ? "Show Studio" : "Compare Original"}
+                      </button>
+                    )}
+
+                    <div className="absolute bottom-3.5 left-3.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white shadow-md">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {photoMode === "original"
+                        ? "Original Photo Ready to Publish"
+                        : "Studio Photo Ready to Publish"}
+                    </div>
+                  </div>
+
+                  {engineUsed === "smart-edge-cutout" && photoMode === "studio" && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs text-amber-900">
+                      <div className="flex items-start gap-2 min-w-0 flex-1">
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                        <div>
+                          <p className="font-semibold">
+                            Studio AI fell back to basic edge cutout
+                          </p>
+                          <p className="text-[11px] text-amber-800/90">
+                            {fallbackReason ||
+                              "The AI model took too long or was unreachable."}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleRetryAI()}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-amber-800 transition cursor-pointer"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        Retry AI Cutout
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Quick Studio Angle & Lighting Fine-Tuner (only in Studio mode) */}
+                  {photoMode === "studio" && studioDataUrl && (
+                    <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                          Product Angle
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {(
+                            [
+                              { id: "hero", label: "3D Hero Angle" },
+                              { id: "floating", label: "Floating Tilt" },
+                              { id: "straight", label: "Straight" },
+                            ] as Array<{ id: StudioAnglePreset; label: string }>
+                          ).map((preset) => (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() =>
+                                void updateStudioOption({ angle: preset.id })
+                              }
+                              className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                                studioOptions.angle === preset.id
+                                  ? "bg-slate-950 text-white"
+                                  : "bg-white border border-slate-200 text-slate-600 hover:border-slate-400"
+                              }`}
+                            >
+                              {preset.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
+                        <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={studioOptions.studioLighting}
+                            onChange={(e) =>
+                              void updateStudioOption({
+                                studioLighting: e.target.checked,
+                              })
+                            }
+                            className="rounded accent-slate-950"
+                          />
+                          Auto Studio Lighting Polish
+                        </label>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void updateStudioOption({
+                              backgroundTone:
+                                studioOptions.backgroundTone === "pure-white"
+                                  ? "soft-alabaster"
+                                  : "pure-white",
+                            })
+                          }
+                          className="text-xs font-semibold text-slate-600 hover:text-slate-950 cursor-pointer"
+                        >
+                          BG:{" "}
+                          <span className="underline">
+                            {studioOptions.backgroundTone === "pure-white"
+                              ? "Pure #FFFFFF"
+                              : "Soft Alabaster"}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={handleRetake}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-slate-300 bg-white py-2.5 px-4 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Retake / Change Photo
+                    </button>
+
+                    {photoMode === "original" && (
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePhotoMode("studio")}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-slate-950 py-2.5 px-4 text-xs font-semibold text-white hover:bg-slate-800 transition cursor-pointer"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        Transform with Studio
+                      </button>
+                    )}
+                  </div>
+                </>
               )}
-
-              {/* Admin Review Decision: Retake, Keep Original, or Keep Studio */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleRetake}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-slate-300 bg-white py-3 px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  Retake
-                </button>
-
-                <button
-                  type="button"
-                  disabled={!originalDataUrl}
-                  onClick={() => {
-                    setPhotoMode("original");
-                    setShowOriginalCompare(false);
-                    setPhotoApproved(true);
-                  }}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-2xl py-3 px-3 text-sm font-semibold transition cursor-pointer ${
-                    photoApproved && photoMode === "original"
-                      ? "bg-emerald-600 text-white shadow-sm"
-                      : "border border-slate-300 bg-white text-slate-900 hover:border-slate-900 hover:bg-slate-50"
-                  }`}
-                >
-                  <Check className="h-4 w-4" />
-                  {photoApproved && photoMode === "original"
-                    ? "Original Kept ✓"
-                    : "Keep Original"}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPhotoMode("studio");
-                    setShowOriginalCompare(false);
-                    setPhotoApproved(true);
-                  }}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-2xl py-3 px-3 text-sm font-semibold transition cursor-pointer ${
-                    photoApproved && photoMode === "studio"
-                      ? "bg-emerald-600 text-white shadow-sm"
-                      : "bg-slate-950 text-white hover:bg-slate-800 shadow-lg shadow-slate-950/15"
-                  }`}
-                >
-                  <Check className="h-4 w-4" />
-                  {photoApproved && photoMode === "studio"
-                    ? "Studio Kept ✓"
-                    : "Keep Studio"}
-                </button>
-              </div>
             </div>
           )}
 
           {/* STATE 3: Live Camera Scanner Mode */}
-          {!processing && !studioDataUrl && inputMode === "camera" && (
+          {!preparingOriginal && !originalDataUrl && !processing && inputMode === "camera" && (
             <div className="space-y-4">
               {cameraError ? (
                 <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center space-y-3">
@@ -693,7 +780,7 @@ export function CoverStudioUploader({
           )}
 
           {/* STATE 4: Drag & Drop / File Picker Mode */}
-          {!processing && !studioDataUrl && inputMode === "upload" && (
+          {!preparingOriginal && !originalDataUrl && !processing && inputMode === "upload" && (
             <div
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
@@ -719,16 +806,16 @@ export function CoverStudioUploader({
                 <Upload className="h-6 w-6" />
               </div>
               <h3 className="mt-4 text-base font-bold text-slate-900">
-                Drop a Raw Cover Photo or Tap to Scan
+                Drop a Cover Photo or Tap to Upload
               </h3>
               <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-500">
-                Take a photo on any table or counter. The studio module
-                automatically removes the background and transforms it into a
-                3D white-background product shot.
+                Your original photo is shown and kept by default. Toggle Studio
+                on anytime to remove the background and apply a 3D white-BG
+                angle.
               </p>
               <span className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-slate-950 px-5 py-2.5 text-xs font-semibold text-white">
-                <Sparkles className="h-3.5 w-3.5" />
-                Select Photo to Auto-Process
+                <Upload className="h-3.5 w-3.5" />
+                Select Cover Photo
               </span>
             </div>
           )}
@@ -928,16 +1015,25 @@ export function CoverStudioUploader({
 
         <button
           type="submit"
-          disabled={publishing || !studioDataUrl || !photoApproved}
+          disabled={
+            publishing ||
+            preparingOriginal ||
+            processing ||
+            !(photoMode === "original" ? originalDataUrl : studioDataUrl)
+          }
           className="w-full rounded-2xl bg-slate-950 py-3.5 text-sm font-bold text-white shadow-lg shadow-slate-950/15 hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
         >
           {publishing
             ? "Publishing Cover..."
-            : !studioDataUrl
-            ? "Scan or Upload a Cover Photo First"
-            : !photoApproved
-            ? "Review & Click 'Keep Studio Photo' to Publish"
-            : "Publish Studio Cover to Storefront"}
+            : preparingOriginal
+              ? "Preparing Original Photo..."
+              : processing
+                ? "Transforming Studio Photo..."
+                : !(photoMode === "original" ? originalDataUrl : studioDataUrl)
+                  ? "Scan or Upload a Cover Photo First"
+                  : photoMode === "original"
+                    ? "Publish Original Cover to Storefront"
+                    : "Publish Studio Cover to Storefront"}
         </button>
       </form>
     </div>

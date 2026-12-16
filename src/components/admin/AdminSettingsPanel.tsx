@@ -16,22 +16,32 @@ export function AdminSettingsPanel({
   const [form, setForm] = useState<StoreSettings>(settings);
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     setSavedBanner(false);
+    setErrorMessage(null);
     try {
       const res = await fetch("/api/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-      if (res.ok) {
-        const data = await res.json();
-        onSettingsSaved(data.settings);
-        setSavedBanner(true);
+      const data = (await res.json().catch(() => ({}))) as {
+        settings?: StoreSettings;
+        error?: string;
+      };
+      if (!res.ok || !data.settings) {
+        setErrorMessage(data.error || "Failed to save store branding.");
+        return;
       }
+      setForm(data.settings);
+      onSettingsSaved(data.settings);
+      setSavedBanner(true);
+    } catch {
+      setErrorMessage("Network error while saving store branding.");
     } finally {
       setSaving(false);
     }
@@ -194,7 +204,11 @@ export function AdminSettingsPanel({
       </div>
 
       <div className="flex items-center justify-between pt-2">
-        {savedBanner ? (
+        {errorMessage ? (
+          <span className="text-xs font-semibold text-rose-600">
+            {errorMessage}
+          </span>
+        ) : savedBanner ? (
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700">
             <Check className="h-4 w-4" />
             Store branding updated live!

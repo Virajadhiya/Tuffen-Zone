@@ -104,11 +104,29 @@ async function readSupabaseDb(): Promise<StoreDatabase> {
   ]);
 
   if (!settingsRes.ok || !modelsRes.ok || !coversRes.ok || !likesRes.ok) {
+    console.error("Supabase read failed, falling back to local DB:", {
+      store_settings: settingsRes.status,
+      phone_models: modelsRes.status,
+      covers: coversRes.status,
+      user_likes: likesRes.status,
+    });
     // Fallback gracefully to local seed if tables aren't migrated yet
     return readLocalDb();
   }
 
   const settingsRows = (await settingsRes.json()) as Array<{ data: StoreSettings }>;
+  if (settingsRows.length === 0) {
+    // Seed the default store_settings row on first read so Supabase stays in sync
+    try {
+      await supabaseFetch("/rest/v1/store_settings?on_conflict=id", {
+        method: "POST",
+        headers: { Prefer: "resolution=ignore-duplicates" },
+        body: JSON.stringify({ id: "default", data: DEFAULT_STORE_SETTINGS }),
+      });
+    } catch {
+      // Non-fatal: still return DEFAULT_STORE_SETTINGS in memory
+    }
+  }
   const modelsRows = (await modelsRes.json()) as Array<{
     id: string;
     brand: string;
@@ -513,15 +531,16 @@ export async function updateStoreSettings(
   const next: StoreSettings = { ...db.settings, ...patch };
 
   if (isSupabaseConfigured()) {
-    const res = await supabaseFetch("/rest/v1/store_settings", {
+    const res = await supabaseFetch("/rest/v1/store_settings?on_conflict=id", {
       method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates" },
+      headers: { Prefer: "resolution=merge-duplicates,return=representation" },
       body: JSON.stringify({ id: "default", data: next }),
     });
     if (!res.ok) {
       throw new Error(`Failed to save store settings in Supabase: ${await res.text()}`);
     }
-    return next;
+    const rows = (await res.json()) as Array<{ data?: StoreSettings }>;
+    return rows[0]?.data ? { ...DEFAULT_STORE_SETTINGS, ...rows[0].data } : next;
   }
 
   db.settings = next;
