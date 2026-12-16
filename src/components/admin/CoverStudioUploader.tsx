@@ -456,6 +456,67 @@ export function CoverStudioUploader({
             )}
           </div>
 
+          {/* Always-visible Mode Toggle Bar (Keep Original ON by default; Studio OFF until toggled) */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+            <div>
+              <p className="text-xs font-bold text-slate-900">
+                {photoMode === "original"
+                  ? "Keep Original: ON"
+                  : "Studio Mode: ON"}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {!originalDataUrl && !processing
+                  ? "Uploaded photos stay original first. Toggle Studio ON after upload to transform."
+                  : photoMode === "original"
+                    ? "Showing original photo. Toggle Studio ON to remove background."
+                    : processing
+                      ? "Transforming original photo into Studio White-BG..."
+                      : "Studio White-BG & 3D angle active."}
+              </p>
+            </div>
+
+            <div className="inline-flex items-center rounded-full border border-slate-200 bg-white p-1 shadow-xs">
+              <button
+                type="button"
+                onClick={() => handleTogglePhotoMode("original")}
+                aria-pressed={photoMode === "original"}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  photoMode === "original"
+                    ? "bg-emerald-600 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-950"
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    photoMode === "original" ? "bg-white" : "bg-slate-400"
+                  }`}
+                />
+                Keep Original
+              </button>
+              <button
+                type="button"
+                disabled={!originalDataUrl && !processing}
+                onClick={() => handleTogglePhotoMode("studio")}
+                aria-pressed={photoMode === "studio"}
+                title={
+                  !originalDataUrl && !processing
+                    ? "Upload or capture a photo first"
+                    : "Transform photo with Studio White-BG"
+                }
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  !originalDataUrl && !processing
+                    ? "text-slate-400 cursor-not-allowed"
+                    : photoMode === "studio"
+                      ? "bg-slate-950 text-white shadow-sm cursor-pointer"
+                      : "text-slate-600 hover:text-slate-950 cursor-pointer"
+                }`}
+              >
+                <Sparkles className="h-3 w-3" />
+                Studio
+              </button>
+            </div>
+          </div>
+
           {/* STATE 1: Preparing Original Photo */}
           {preparingOriginal && (
             <div className="flex aspect-[4/4.4] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center">
@@ -474,56 +535,6 @@ export function CoverStudioUploader({
           {/* STATE 2: Photo Loaded — Keep Original (default) / Studio Mode Toggle */}
           {!preparingOriginal && (originalDataUrl || processing) && (
             <div className="space-y-4">
-              {/* Prominent Mode Toggle Bar (Keep Original ON by default; Studio OFF until toggled) */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-                <div>
-                  <p className="text-xs font-bold text-slate-900">
-                    {photoMode === "original"
-                      ? "Keep Original: ON"
-                      : "Studio Mode: ON"}
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    {photoMode === "original"
-                      ? "Showing original photo. Toggle Studio ON to remove background."
-                      : processing
-                        ? "Transforming original photo into Studio White-BG..."
-                        : "Studio White-BG & 3D angle active."}
-                  </p>
-                </div>
-
-                <div className="inline-flex items-center rounded-full border border-slate-200 bg-white p-1 shadow-xs">
-                  <button
-                    type="button"
-                    onClick={() => handleTogglePhotoMode("original")}
-                    aria-pressed={photoMode === "original"}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                      photoMode === "original"
-                        ? "bg-emerald-600 text-white shadow-sm"
-                        : "text-slate-600 hover:text-slate-950"
-                    }`}
-                  >
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        photoMode === "original" ? "bg-white" : "bg-slate-400"
-                      }`}
-                    />
-                    Keep Original
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleTogglePhotoMode("studio")}
-                    aria-pressed={photoMode === "studio"}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                      photoMode === "studio"
-                        ? "bg-slate-950 text-white shadow-sm"
-                        : "text-slate-600 hover:text-slate-950"
-                    }`}
-                  >
-                    <Sparkles className="h-3 w-3" />
-                    Studio
-                  </button>
-                </div>
-              </div>
 
               {/* Processing Spinner (only when admin toggles Studio ON) */}
               {processing && photoMode === "studio" ? (
