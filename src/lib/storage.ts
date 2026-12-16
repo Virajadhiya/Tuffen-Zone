@@ -95,6 +95,38 @@ async function writeLocalDb(db: StoreDatabase): Promise<void> {
   return writeQueue;
 }
 
+interface SupabaseCoverRow {
+  id: string;
+  design_code: string;
+  title: string;
+  style: CoverStyle;
+  color_name: string;
+  description: string;
+  highlights: string[];
+  model_ids: string[];
+  image_url: string;
+  is_new_launch: boolean;
+  likes_count: number;
+  created_at: string;
+}
+
+function mapSupabaseCover(c: SupabaseCoverRow): CoverItem {
+  return {
+    id: c.id,
+    designCode: c.design_code,
+    title: c.title,
+    style: c.style,
+    colorName: c.color_name,
+    description: c.description,
+    highlights: c.highlights || [],
+    modelIds: c.model_ids || [],
+    imageUrl: c.image_url,
+    isNewLaunch: Boolean(c.is_new_launch),
+    likesCount: Number(c.likes_count || 0),
+    createdAt: c.created_at,
+  };
+}
+
 async function readSupabaseDb(): Promise<StoreDatabase> {
   const [settingsRes, modelsRes, coversRes, likesRes] = await Promise.all([
     supabaseFetch("/rest/v1/store_settings?id=eq.default&select=data"),
@@ -104,27 +136,28 @@ async function readSupabaseDb(): Promise<StoreDatabase> {
   ]);
 
   if (!settingsRes.ok || !modelsRes.ok || !coversRes.ok || !likesRes.ok) {
-    console.error("Supabase read failed, falling back to local DB:", {
-      store_settings: settingsRes.status,
-      phone_models: modelsRes.status,
-      covers: coversRes.status,
-      user_likes: likesRes.status,
-    });
-    // Fallback gracefully to local seed if tables aren't migrated yet
-    return readLocalDb();
+    const details = {
+      store_settings: settingsRes.ok ? "ok" : `${settingsRes.status} ${await settingsRes.text()}`,
+      phone_models: modelsRes.ok ? "ok" : `${modelsRes.status} ${await modelsRes.text()}`,
+      covers: coversRes.ok ? "ok" : `${coversRes.status} ${await coversRes.text()}`,
+      user_likes: likesRes.ok ? "ok" : `${likesRes.status} ${await likesRes.text()}`,
+    };
+    throw new Error(`Supabase read failed: ${JSON.stringify(details)}`);
   }
 
   const settingsRows = (await settingsRes.json()) as Array<{ data: StoreSettings }>;
   if (settingsRows.length === 0) {
-    // Seed the default store_settings row on first read so Supabase stays in sync
-    try {
-      await supabaseFetch("/rest/v1/store_settings?on_conflict=id", {
-        method: "POST",
-        headers: { Prefer: "resolution=ignore-duplicates" },
-        body: JSON.stringify({ id: "default", data: DEFAULT_STORE_SETTINGS }),
-      });
-    } catch {
-      // Non-fatal: still return DEFAULT_STORE_SETTINGS in memory
+    const seedRes = await supabaseFetch("/rest/v1/store_settings?on_conflict=id", {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
+      body: JSON.stringify({ id: "default", data: DEFAULT_STORE_SETTINGS }),
+    });
+    if (!seedRes.ok) {
+      throw new Error(`Failed to seed default store_settings in Supabase: ${await seedRes.text()}`);
+    }
+    const seeded = (await seedRes.json()) as Array<{ data: StoreSettings }>;
+    if (seeded[0]?.data) {
+      settingsRows.push(seeded[0]);
     }
   }
   const modelsRows = (await modelsRes.json()) as Array<{
@@ -134,20 +167,7 @@ async function readSupabaseDb(): Promise<StoreDatabase> {
     series?: string;
     popular?: boolean;
   }>;
-  const coversRows = (await coversRes.json()) as Array<{
-    id: string;
-    design_code: string;
-    title: string;
-    style: CoverStyle;
-    color_name: string;
-    description: string;
-    highlights: string[];
-    model_ids: string[];
-    image_url: string;
-    is_new_launch: boolean;
-    likes_count: number;
-    created_at: string;
-  }>;
+  const coversRows = (await coversRes.json()) as SupabaseCoverRow[];
   const likesRows = (await likesRes.json()) as Array<{
     phone: string;
     cover_id: string;
@@ -161,21 +181,8 @@ async function readSupabaseDb(): Promise<StoreDatabase> {
 
   return {
     settings: settingsRows[0]?.data ? { ...DEFAULT_STORE_SETTINGS, ...settingsRows[0].data } : { ...DEFAULT_STORE_SETTINGS },
-    models: modelsRows.length > 0 ? modelsRows : [...DEFAULT_PHONE_MODELS],
-    covers: coversRows.map((c) => ({
-      id: c.id,
-      designCode: c.design_code,
-      title: c.title,
-      style: c.style,
-      colorName: c.color_name,
-      description: c.description,
-      highlights: c.highlights || [],
-      modelIds: c.model_ids || [],
-      imageUrl: c.image_url,
-      isNewLaunch: Boolean(c.is_new_launch),
-      likesCount: Number(c.likes_count || 0),
-      createdAt: c.created_at,
-    })),
+    models: modelsRows,
+    covers: coversRows.map(mapSupabaseCover),
     userLikes,
   };
 }
@@ -318,14 +325,27 @@ export async function updateCover(
     if (patch.modelIds !== undefined) body.model_ids = patch.modelIds;
     if (patch.isNewLaunch !== undefined) body.is_new_launch = patch.isNewLaunch;
 
+    if (Object.keys(body).length === 0) {
+      const existingRes = await supabaseFetch(
+        `/rest/v1/covers?id=eq.${encodeURIComponent(id)}&select=*`
+      );
+      if (!existingRes.ok) {
+        throw new Error(`Failed to read cover in Supabase: ${await existingRes.text()}`);
+      }
+      const existingRows = (await existingRes.json()) as SupabaseCoverRow[];
+      return existingRows[0] ? mapSupabaseCover(existingRows[0]) : null;
+    }
+
     const res = await supabaseFetch(`/rest/v1/covers?id=eq.${encodeURIComponent(id)}`, {
       method: "PATCH",
       headers: { Prefer: "return=representation" },
       body: JSON.stringify(body),
     });
-    if (!res.ok) return null;
-    const db = await getDatabase();
-    return db.covers.find((c) => c.id === id) || null;
+    if (!res.ok) {
+      throw new Error(`Failed to update cover in Supabase: ${await res.text()}`);
+    }
+    const updatedRows = (await res.json()) as SupabaseCoverRow[];
+    return updatedRows[0] ? mapSupabaseCover(updatedRows[0]) : null;
   }
 
   const db = await readLocalDb();
@@ -342,7 +362,9 @@ export async function deleteCover(id: string): Promise<boolean> {
       method: "DELETE",
       headers: { Prefer: "return=representation" },
     });
-    if (!res.ok) return false;
+    if (!res.ok) {
+      throw new Error(`Failed to delete cover in Supabase: ${await res.text()}`);
+    }
     const deleted = (await res.json()) as Array<{ image_url?: string }>;
     const imgUrl = deleted[0]?.image_url;
     const marker = "/storage/v1/object/public/cover-images/";
@@ -385,25 +407,45 @@ export async function toggleCoverLike(
     const currentLikes = new Set(db.userLikes[phone] || []);
     const alreadyLiked = currentLikes.has(coverId);
 
+    let delta = 0;
     if (alreadyLiked) {
       currentLikes.delete(coverId);
-      await supabaseFetch(
+      const delRes = await supabaseFetch(
         `/rest/v1/user_likes?phone=eq.${encodeURIComponent(phone)}&cover_id=eq.${encodeURIComponent(coverId)}`,
-        { method: "DELETE" }
+        {
+          method: "DELETE",
+          headers: { Prefer: "return=representation" },
+        }
       );
+      if (!delRes.ok) {
+        throw new Error(`Failed to remove like in Supabase: ${await delRes.text()}`);
+      }
+      const deletedRows = (await delRes.json()) as Array<{ cover_id: string }>;
+      if (deletedRows.length > 0) delta = -1;
     } else {
       currentLikes.add(coverId);
-      await supabaseFetch("/rest/v1/user_likes", {
+      const insRes = await supabaseFetch("/rest/v1/user_likes?on_conflict=phone,cover_id", {
         method: "POST",
+        headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
         body: JSON.stringify({ phone, cover_id: coverId }),
       });
+      if (!insRes.ok) {
+        throw new Error(`Failed to save like in Supabase: ${await insRes.text()}`);
+      }
+      const insertedRows = (await insRes.json()) as Array<{ cover_id: string }>;
+      if (insertedRows.length > 0) delta = 1;
     }
 
-    const nextCount = Math.max(0, cover.likesCount + (alreadyLiked ? -1 : 1));
-    await supabaseFetch(`/rest/v1/covers?id=eq.${encodeURIComponent(coverId)}`, {
-      method: "PATCH",
-      body: JSON.stringify({ likes_count: nextCount }),
-    });
+    const nextCount = Math.max(0, cover.likesCount + delta);
+    if (delta !== 0) {
+      const patchRes = await supabaseFetch(`/rest/v1/covers?id=eq.${encodeURIComponent(coverId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ likes_count: nextCount }),
+      });
+      if (!patchRes.ok) {
+        throw new Error(`Failed to update cover likes_count in Supabase: ${await patchRes.text()}`);
+      }
+    }
 
     return {
       liked: !alreadyLiked,
@@ -435,27 +477,6 @@ export async function toggleCoverLike(
   };
 }
 
-async function ensureSupabaseModelsSeeded(): Promise<void> {
-  const existingRes = await supabaseFetch("/rest/v1/phone_models?select=id&limit=1");
-  if (!existingRes.ok) return;
-  const rows = (await existingRes.json()) as Array<{ id: string }>;
-  if (rows.length === 0) {
-    await supabaseFetch("/rest/v1/phone_models", {
-      method: "POST",
-      headers: { Prefer: "resolution=ignore-duplicates" },
-      body: JSON.stringify(
-        DEFAULT_PHONE_MODELS.map((m) => ({
-          id: m.id,
-          brand: m.brand,
-          name: m.name,
-          series: m.series ?? null,
-          popular: Boolean(m.popular),
-        }))
-      ),
-    });
-  }
-}
-
 export async function addPhoneModel(input: {
   brand: string;
   name: string;
@@ -478,7 +499,6 @@ export async function addPhoneModel(input: {
   };
 
   if (isSupabaseConfigured()) {
-    await ensureSupabaseModelsSeeded();
     const res = await supabaseFetch("/rest/v1/phone_models", {
       method: "POST",
       headers: { Prefer: "resolution=ignore-duplicates" },
@@ -506,12 +526,13 @@ export async function addPhoneModel(input: {
 
 export async function removePhoneModel(modelId: string): Promise<boolean> {
   if (isSupabaseConfigured()) {
-    await ensureSupabaseModelsSeeded();
     const res = await supabaseFetch(`/rest/v1/phone_models?id=eq.${encodeURIComponent(modelId)}`, {
       method: "DELETE",
       headers: { Prefer: "return=representation" },
     });
-    if (!res.ok) return false;
+    if (!res.ok) {
+      throw new Error(`Failed to remove phone model in Supabase: ${await res.text()}`);
+    }
     const deleted = (await res.json()) as Array<{ id: string }>;
     return deleted.length > 0;
   }

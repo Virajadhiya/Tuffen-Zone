@@ -64,7 +64,7 @@ export function StorefrontClient({
 
   // Interactive Filters
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
-  const [heroBrand, setHeroBrand] = useState<string>("Apple");
+  const [heroBrand, setHeroBrand] = useState<string>(() => initialModels[0]?.brand || "Apple");
   const [heroModelSearch, setHeroModelSearch] = useState("");
   const [activeStyle, setActiveStyle] = useState<"All" | CoverStyle>("All");
   const [gallerySearch, setGallerySearch] = useState("");
@@ -92,6 +92,10 @@ export function StorefrontClient({
     return Array.from(set);
   }, [models]);
 
+  const effectiveHeroBrand = brands.includes(heroBrand)
+    ? heroBrand
+    : brands[0] || "";
+
   const heroModels = useMemo(() => {
     const q = heroModelSearch.trim().toLowerCase();
     if (q) {
@@ -103,8 +107,8 @@ export function StorefrontClient({
         )
         .slice(0, 10);
     }
-    return models.filter((m) => m.brand === heroBrand);
-  }, [models, heroBrand, heroModelSearch]);
+    return models.filter((m) => m.brand === effectiveHeroBrand);
+  }, [models, effectiveHeroBrand, heroModelSearch]);
 
   // New Launches: Only covers explicitly flagged as new launch
   const newLaunches = useMemo(() => {
@@ -173,7 +177,7 @@ export function StorefrontClient({
     }
   }
 
-  async function executeLikeToggle(coverId: string, phoneOverride?: string) {
+  async function executeLikeToggle(coverId: string) {
     // Optimistic update
     const wasLiked = likedSet.has(coverId);
     setCovers((prev) =>
@@ -191,7 +195,7 @@ export function StorefrontClient({
       const res = await fetch("/api/likes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ coverId, phone: phoneOverride || userPhone }),
+        body: JSON.stringify({ coverId }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -234,6 +238,9 @@ export function StorefrontClient({
             : c
         )
       );
+      setLikedCoverIds((prev) =>
+        wasLiked ? [...prev, coverId] : prev.filter((id) => id !== coverId)
+      );
     }
   }
 
@@ -261,7 +268,7 @@ export function StorefrontClient({
       const targetId = pendingLikeCoverId;
       setPendingLikeCoverId(null);
       if (!serverLikedIds.includes(targetId)) {
-        await executeLikeToggle(targetId, phone);
+        await executeLikeToggle(targetId);
       }
     }
   }
@@ -508,7 +515,7 @@ export function StorefrontClient({
                         type="button"
                         onClick={() => setHeroBrand(brand)}
                         className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                          heroBrand === brand
+                          effectiveHeroBrand === brand
                             ? "bg-slate-950 text-white shadow-sm"
                             : "bg-white border border-slate-200 text-slate-600 hover:border-slate-400"
                         }`}

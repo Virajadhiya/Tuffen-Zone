@@ -47,7 +47,7 @@ export function AdminDashboard({
   useEffect(() => {
     if (!authenticated) return;
     let cancelled = false;
-    fetch("/api/admin/insights")
+    fetch("/api/admin/insights", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: AdminInsights | null) => {
         if (!cancelled && data) {
@@ -58,7 +58,7 @@ export function AdminDashboard({
     return () => {
       cancelled = true;
     };
-  }, [authenticated, covers.length]);
+  }, [authenticated, activeTab, covers, models]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();

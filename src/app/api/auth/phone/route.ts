@@ -7,6 +7,8 @@ import {
 import { validateAndNormalizePhone } from "@/lib/phone";
 import { getDatabase } from "@/lib/storage";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const phone = await getAuthenticatedPhone();
   if (!phone) {

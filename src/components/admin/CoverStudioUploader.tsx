@@ -95,7 +95,7 @@ export function CoverStudioUploader({
   ]);
   const [selectedModelIds, setSelectedModelIds] = useState<string[]>([]);
   const [isNewLaunch, setIsNewLaunch] = useState(true);
-  const [modelBrandFilter, setModelBrandFilter] = useState("Apple");
+  const [modelBrandFilter, setModelBrandFilter] = useState(() => models[0]?.brand || "Apple");
 
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
@@ -105,9 +105,13 @@ export function CoverStudioUploader({
     return Array.from(new Set(models.map((m) => m.brand)));
   }, [models]);
 
+  const effectiveBrandFilter = brands.includes(modelBrandFilter)
+    ? modelBrandFilter
+    : brands[0] || "";
+
   const brandModels = useMemo(() => {
-    return models.filter((m) => m.brand === modelBrandFilter);
-  }, [models, modelBrandFilter]);
+    return models.filter((m) => m.brand === effectiveBrandFilter);
+  }, [models, effectiveBrandFilter]);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -962,7 +966,7 @@ export function CoverStudioUploader({
                 type="button"
                 onClick={() => setModelBrandFilter(b)}
                 className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                  modelBrandFilter === b
+                  effectiveBrandFilter === b
                     ? "bg-slate-950 text-white"
                     : "bg-slate-100 text-slate-600"
                 }`}

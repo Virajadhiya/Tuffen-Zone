@@ -25,6 +25,9 @@ export function AdminCatalogManager({
   const [newBrand, setNewBrand] = useState("Apple");
   const [newModelName, setNewModelName] = useState("");
   const [addingModel, setAddingModel] = useState(false);
+  const [busyCoverId, setBusyCoverId] = useState<string | null>(null);
+  const [busyModelId, setBusyModelId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const filteredCovers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -38,27 +41,52 @@ export function AdminCatalogManager({
   }, [covers, search]);
 
   async function toggleNewLaunch(cover: CoverItem) {
-    const res = await fetch(`/api/covers/${cover.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isNewLaunch: !cover.isNewLaunch }),
-    });
-    if (res.ok) {
-      const data = await res.json();
+    setActionError(null);
+    setBusyCoverId(cover.id);
+    try {
+      const res = await fetch(`/api/covers/${cover.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isNewLaunch: !cover.isNewLaunch }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        cover?: CoverItem;
+        error?: string;
+      };
+      if (!res.ok || !data.cover) {
+        setActionError(data.error || "Failed to update cover in Supabase.");
+        return;
+      }
       onCoverUpdated(data.cover);
+    } catch {
+      setActionError("Network error while updating cover.");
+    } finally {
+      setBusyCoverId(null);
     }
   }
 
   async function handleDeleteCover(coverId: string) {
-    const res = await fetch(`/api/covers/${coverId}`, { method: "DELETE" });
-    if (res.ok) {
+    setActionError(null);
+    setBusyCoverId(coverId);
+    try {
+      const res = await fetch(`/api/covers/${coverId}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setActionError(data.error || "Failed to delete cover in Supabase.");
+        return;
+      }
       onCoverDeleted(coverId);
+    } catch {
+      setActionError("Network error while deleting cover.");
+    } finally {
+      setBusyCoverId(null);
     }
   }
 
   async function handleAddModel(e: React.FormEvent) {
     e.preventDefault();
     if (!newBrand.trim() || !newModelName.trim()) return;
+    setActionError(null);
     setAddingModel(true);
     try {
       const res = await fetch("/api/models", {
@@ -69,22 +97,40 @@ export function AdminCatalogManager({
           name: newModelName.trim(),
         }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        onModelAdded(data.model);
-        setNewModelName("");
+      const data = (await res.json().catch(() => ({}))) as {
+        model?: PhoneModel;
+        error?: string;
+      };
+      if (!res.ok || !data.model) {
+        setActionError(data.error || "Failed to add phone model in Supabase.");
+        return;
       }
+      onModelAdded(data.model);
+      setNewModelName("");
+    } catch {
+      setActionError("Network error while adding phone model.");
     } finally {
       setAddingModel(false);
     }
   }
 
   async function handleDeleteModel(modelId: string) {
-    const res = await fetch(`/api/models?id=${encodeURIComponent(modelId)}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
+    setActionError(null);
+    setBusyModelId(modelId);
+    try {
+      const res = await fetch(`/api/models?id=${encodeURIComponent(modelId)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setActionError(data.error || "Failed to delete phone model in Supabase.");
+        return;
+      }
       onModelRemoved(modelId);
+    } catch {
+      setActionError("Network error while removing phone model.");
+    } finally {
+      setBusyModelId(null);
     }
   }
 
@@ -113,6 +159,12 @@ export function AdminCatalogManager({
             />
           </div>
         </div>
+
+        {actionError && (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+            {actionError}
+          </div>
+        )}
 
         <div className="space-y-3">
           {filteredCovers.map((cover) => (
@@ -153,8 +205,9 @@ export function AdminCatalogManager({
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
+                  disabled={busyCoverId === cover.id}
                   onClick={() => void toggleNewLaunch(cover)}
-                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
                     cover.isNewLaunch
                       ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                       : "border-slate-200 bg-white text-slate-500 hover:border-slate-400"
@@ -166,9 +219,10 @@ export function AdminCatalogManager({
 
                 <button
                   type="button"
+                  disabled={busyCoverId === cover.id}
                   onClick={() => void handleDeleteCover(cover.id)}
                   aria-label={`Delete ${cover.title}`}
-                  className="rounded-full p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer"
+                  className="rounded-full p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer disabled:opacity-50"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -239,8 +293,9 @@ export function AdminCatalogManager({
               </div>
               <button
                 type="button"
+                disabled={busyModelId === m.id}
                 onClick={() => void handleDeleteModel(m.id)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer disabled:opacity-50"
                 aria-label={`Remove ${m.name}`}
               >
                 <Trash2 className="h-3.5 w-3.5" />
