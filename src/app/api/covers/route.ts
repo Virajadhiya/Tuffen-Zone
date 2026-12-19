@@ -38,16 +38,9 @@ export async function POST(req: NextRequest) {
       imageDataUrl?: string;
     };
 
-    if (!body.title?.trim()) {
-      return NextResponse.json(
-        { error: "Cover title is required." },
-        { status: 400 }
-      );
-    }
-
     if (!body.imageDataUrl) {
       return NextResponse.json(
-        { error: "Processed studio image is required." },
+        { error: "Cover photo is required." },
         { status: 400 }
       );
     }
@@ -61,18 +54,16 @@ export async function POST(req: NextRequest) {
 
     const style: CoverStyle = ALLOWED_STYLES.has(body.style as CoverStyle)
       ? (body.style as CoverStyle)
-      : "MagSafe";
+      : "Designer";
 
     const cover = await createCover({
-      title: body.title,
+      title: body.title?.trim() || "",
       style,
-      colorName: body.colorName || "Studio Finish",
-      description:
-        body.description ||
-        "Precision-molded protective cover curated for in-store fit & feel.",
+      colorName: body.colorName?.trim() || "",
+      description: body.description?.trim() || "",
       highlights: Array.isArray(body.highlights)
         ? body.highlights.filter(Boolean)
-        : ["Precision Cutouts", "Raised Camera Lip"],
+        : [],
       modelIds: body.modelIds,
       isNewLaunch: body.isNewLaunch !== false,
       imageDataUrl: body.imageDataUrl,

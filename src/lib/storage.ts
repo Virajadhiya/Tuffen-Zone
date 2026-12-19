@@ -269,9 +269,9 @@ export async function createCover(input: {
   const newCover: CoverItem = {
     id,
     designCode,
-    title: input.title.trim(),
+    title: input.title.trim() || `Cover ${designCode}`,
     style: input.style,
-    colorName: input.colorName.trim() || "Studio Finish",
+    colorName: input.colorName.trim(),
     description: input.description.trim(),
     highlights: input.highlights.slice(0, 4),
     modelIds: input.modelIds,

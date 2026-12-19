@@ -71,14 +71,10 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-/**
- * Downscale oversized camera photos (e.g. 12MP+) for fast, reliable browser execution,
- * and produce a clean web-ready data URL of the untouched original photo.
- */
-export async function prepareOriginalCoverPhoto(
+async function renderScaledCanvas(
   input: Blob | string,
   maxDim = 1280
-): Promise<{ workingBlob: Blob; originalDataUrl: string }> {
+): Promise<HTMLCanvasElement> {
   const url = typeof input === "string" ? input : URL.createObjectURL(input);
   try {
     const img = await loadImage(url);
@@ -92,26 +88,53 @@ export async function prepareOriginalCoverPhoto(
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas 2D context unavailable.");
     ctx.drawImage(img, 0, 0, w, h);
-
-    const webp = canvas.toDataURL("image/webp", 0.92);
-    const originalDataUrl = webp.startsWith("data:image/webp")
-      ? webp
-      : canvas.toDataURL("image/jpeg", 0.92);
-
-    const workingBlob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (b) => (b ? resolve(b) : reject(new Error("Failed to encode working image."))),
-        "image/png",
-        0.95
-      );
-    });
-
-    return { workingBlob, originalDataUrl };
+    return canvas;
   } finally {
     if (typeof input !== "string") {
       URL.revokeObjectURL(url);
     }
   }
+}
+
+function encodeCanvasDataUrl(canvas: HTMLCanvasElement): string {
+  const webp = canvas.toDataURL("image/webp", 0.92);
+  return webp.startsWith("data:image/webp")
+    ? webp
+    : canvas.toDataURL("image/jpeg", 0.92);
+}
+
+/**
+ * Fast encoder for multi-photo Keep Original uploads: resizes and outputs a compact
+ * WebP/JPEG data URL without generating an extra PNG blob.
+ */
+export async function encodeOriginalCoverPhoto(
+  input: Blob | string,
+  maxDim = 1280
+): Promise<string> {
+  const canvas = await renderScaledCanvas(input, maxDim);
+  return encodeCanvasDataUrl(canvas);
+}
+
+/**
+ * Downscale oversized camera photos (e.g. 12MP+) for fast, reliable browser execution,
+ * and produce a clean web-ready data URL of the untouched original photo.
+ */
+export async function prepareOriginalCoverPhoto(
+  input: Blob | string,
+  maxDim = 1280
+): Promise<{ workingBlob: Blob; originalDataUrl: string }> {
+  const canvas = await renderScaledCanvas(input, maxDim);
+  const originalDataUrl = encodeCanvasDataUrl(canvas);
+
+  const workingBlob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error("Failed to encode working image."))),
+      "image/png",
+      0.95
+    );
+  });
+
+  return { workingBlob, originalDataUrl };
 }
 
 /**

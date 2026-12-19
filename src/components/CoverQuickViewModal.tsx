@@ -104,18 +104,22 @@ export function CoverQuickViewModal({
               <span className="rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600">
                 {cover.style}
               </span>
-              <span className="text-xs font-medium text-slate-500">
-                {cover.colorName}
-              </span>
+              {cover.colorName && (
+                <span className="text-xs font-medium text-slate-500">
+                  {cover.colorName}
+                </span>
+              )}
             </div>
 
             <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
               {cover.title}
             </h2>
 
-            <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
-              {cover.description}
-            </p>
+            {cover.description && (
+              <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
+                {cover.description}
+              </p>
+            )}
 
             {/* Highlights */}
             {cover.highlights.length > 0 && (

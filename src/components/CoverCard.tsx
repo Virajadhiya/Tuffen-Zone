@@ -97,9 +97,11 @@ export function CoverCard({
             <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               {cover.designCode}
             </span>
-            <span className="text-[11px] font-medium text-slate-500 truncate">
-              {cover.colorName}
-            </span>
+            {cover.colorName && (
+              <span className="text-[11px] font-medium text-slate-500 truncate">
+                {cover.colorName}
+              </span>
+            )}
           </div>
 
           <h3 className="mt-1 line-clamp-1 text-base font-bold tracking-tight text-slate-900 group-hover:text-slate-700">
