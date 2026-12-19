@@ -180,11 +180,12 @@ export function AdminSettingsPanel({
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-            Instagram Handle
+            Instagram Profile Link or Handle
           </label>
           <input
             type="text"
             value={form.instagram}
+            placeholder="https://instagram.com/yourstore or @yourstore"
             onChange={(e) => setForm({ ...form, instagram: e.target.value })}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-slate-950 focus:bg-white focus:outline-none"
           />

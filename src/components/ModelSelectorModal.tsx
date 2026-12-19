@@ -56,16 +56,16 @@ export function ModelSelectorModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl border border-slate-200"
+        className="flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-white shadow-2xl border border-slate-200"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4 sm:px-6 sm:py-5">
           <div>
-            <h2 className="text-xl font-bold text-slate-950 flex items-center gap-2">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-950 flex items-center gap-2">
               <Smartphone className="h-5 w-5 text-slate-700" />
               Choose Your Phone Model
             </h2>
@@ -83,7 +83,7 @@ export function ModelSelectorModal({
           </button>
         </div>
 
-        <div className="border-b border-slate-100 px-6 py-4 space-y-3 bg-slate-50/70">
+        <div className="border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 space-y-3 bg-slate-50/70">
           <div className="relative">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
@@ -114,24 +114,24 @@ export function ModelSelectorModal({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6">
-          <div className="mb-4 flex items-center justify-between">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+          <div className="mb-3.5 sm:mb-4 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => {
                 onSelectModel(null);
                 onClose();
               }}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold border transition cursor-pointer ${
                 selectedModelId === null
                   ? "border-slate-950 bg-slate-950 text-white"
                   : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
-              Show All Phone Models ({covers.length} covers)
+              Show All ({covers.length} covers)
             </button>
-            <span className="text-xs text-slate-400">
-              {filtered.length} models listed
+            <span className="text-[11px] sm:text-xs text-slate-400">
+              {filtered.length} models
             </span>
           </div>
 
@@ -140,7 +140,7 @@ export function ModelSelectorModal({
               No models match &ldquo;{query}&rdquo;. Try another brand or device name.
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
               {filtered.map((model) => {
                 const count = coverCountByModel.get(model.id) || 0;
                 const active = selectedModelId === model.id;
@@ -152,33 +152,33 @@ export function ModelSelectorModal({
                       onSelectModel(model.id);
                       onClose();
                     }}
-                    className={`flex items-center justify-between rounded-2xl border p-3.5 text-left transition cursor-pointer ${
+                    className={`flex items-center justify-between rounded-xl sm:rounded-2xl border p-2.5 sm:p-3.5 text-left transition cursor-pointer ${
                       active
                         ? "border-slate-950 bg-slate-950 text-white shadow-sm"
                         : "border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50"
                     }`}
                   >
-                    <div>
+                    <div className="min-w-0 pr-1.5">
                       <span
-                        className={`text-[10px] font-semibold uppercase tracking-wider ${
+                        className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider ${
                           active ? "text-slate-300" : "text-slate-400"
                         }`}
                       >
                         {model.brand}
                       </span>
-                      <p className="text-sm font-bold">{model.name}</p>
+                      <p className="truncate text-xs sm:text-sm font-bold">{model.name}</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        className={`rounded-full px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold ${
                           active
                             ? "bg-white/15 text-white"
                             : "bg-slate-100 text-slate-600"
                         }`}
                       >
-                        {count} {count === 1 ? "cover" : "covers"}
+                        {count}
                       </span>
-                      {active && <Check className="h-4 w-4 text-emerald-400" />}
+                      {active && <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-400" />}
                     </div>
                   </button>
                 );

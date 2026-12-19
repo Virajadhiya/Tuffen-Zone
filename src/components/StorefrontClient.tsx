@@ -4,7 +4,6 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  AtSign,
   ChevronDown,
   Clock,
   Flame,
@@ -21,6 +20,25 @@ import {
   Store,
   X,
 } from "lucide-react";
+
+function InstagramIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+    </svg>
+  );
+}
 import { CoverItem, CoverStyle, PhoneModel, StoreSettings } from "@/types";
 import { CoverCard } from "./CoverCard";
 import { CoverQuickViewModal } from "./CoverQuickViewModal";
@@ -284,23 +302,32 @@ export function StorefrontClient({
     `Hi ${settings.storeName}! I'm browsing your phone cover catalog and would like to know store availability.`
   )}`;
 
+  const instagramHref = useMemo(() => {
+    const raw = (settings.instagram || "").trim();
+    if (!raw) return null;
+    if (/^https?:\/\//i.test(raw)) return raw;
+    if (/^(www\.)?instagram\.com/i.test(raw)) return `https://${raw}`;
+    const handle = raw.replace(/^@+/, "");
+    return handle ? `https://instagram.com/${handle}` : null;
+  }, [settings.instagram]);
+
   return (
     <div className="min-h-screen flex flex-col bg-[#FAFAFA] text-[#0B0D12]">
       {/* Announcement Strip */}
-      <div className="bg-slate-950 text-white text-center px-4 py-2 text-xs font-medium tracking-wide">
+      <div className="bg-slate-950 text-white text-center px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-medium tracking-wide">
         {settings.announcement}
       </div>
 
       {/* Sticky Glassmorphic Header */}
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 h-16">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 h-14 sm:h-16">
           {/* Brand Logo */}
-          <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-950 text-white font-bold text-sm tracking-tight shadow-sm">
+          <Link href="/" className="flex items-center gap-2 min-w-0 shrink-0">
+            <div className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-slate-950 text-white font-bold text-xs sm:text-sm tracking-tight shadow-sm shrink-0">
               {settings.storeName.slice(0, 2).toUpperCase()}
             </div>
-            <div className="leading-tight">
-              <span className="block text-base font-extrabold tracking-tight text-slate-950">
+            <div className="leading-tight min-w-0">
+              <span className="block text-sm sm:text-base font-extrabold tracking-tight text-slate-950 truncate max-w-[115px] sm:max-w-none">
                 {settings.storeName}
               </span>
               <span className="hidden sm:block text-[10px] font-medium uppercase tracking-widest text-slate-400">
@@ -341,14 +368,14 @@ export function StorefrontClient({
           </nav>
 
           {/* Right Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setModelModalOpen(true)}
-              className="md:hidden inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 cursor-pointer"
+              className="md:hidden inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 cursor-pointer"
             >
-              <Smartphone className="h-3.5 w-3.5" />
-              <span className="max-w-[95px] truncate">
+              <Smartphone className="h-3 w-3 shrink-0" />
+              <span className="max-w-[78px] truncate">
                 {selectedModel ? selectedModel.name : "Model"}
               </span>
             </button>
@@ -356,7 +383,8 @@ export function StorefrontClient({
             <button
               type="button"
               onClick={() => setLikedDrawerOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:border-rose-200 hover:bg-rose-50/60 transition cursor-pointer"
+              aria-label="Open liked covers"
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-slate-800 hover:border-rose-200 hover:bg-rose-50/60 transition cursor-pointer"
             >
               <Heart
                 className={`h-3.5 w-3.5 ${
@@ -379,7 +407,8 @@ export function StorefrontClient({
                   setLoginReason(undefined);
                   setLoginModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-slate-950 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition cursor-pointer"
+                aria-label="Login with phone number"
+                className="inline-flex items-center gap-1.5 rounded-full bg-slate-950 px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-semibold text-white hover:bg-slate-800 transition cursor-pointer"
               >
                 <Phone className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Login</span>
@@ -388,9 +417,16 @@ export function StorefrontClient({
               <button
                 type="button"
                 onClick={() => setLikedDrawerOpen(true)}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-mono font-semibold text-emerald-800 cursor-pointer"
+                aria-label="Customer profile"
+                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs font-mono font-semibold text-emerald-800 cursor-pointer"
               >
-                {userPhone.slice(0, 5)} {userPhone.slice(5)}
+                <span className="h-2 w-2 rounded-full bg-emerald-500 sm:hidden" />
+                <span className="hidden sm:inline">
+                  {userPhone.slice(0, 5)} {userPhone.slice(5)}
+                </span>
+                <span className="sm:hidden text-[11px] font-sans font-semibold">
+                  Saved
+                </span>
               </button>
             )}
           </div>
@@ -400,20 +436,20 @@ export function StorefrontClient({
       {/* HERO: Boutique Editorial + Interactive Phone Model Picker */}
       <section className="relative overflow-hidden border-b border-slate-200/80 bg-white">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(15,23,42,0.04),transparent_55%)]" />
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
-          <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
+        <div className="mx-auto max-w-7xl px-3.5 sm:px-6 lg:px-8 py-6 sm:py-12 lg:py-16">
+          <div className="grid gap-6 sm:gap-10 lg:grid-cols-12 lg:items-center">
             {/* Left Copy */}
-            <div className="lg:col-span-6 space-y-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700">
-                <Store className="h-3.5 w-3.5 text-slate-900" />
-                <span>In-Store Exclusive Collection · Zero Online Checkout</span>
+            <div className="lg:col-span-6 space-y-4 sm:space-y-6">
+              <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 sm:px-3.5 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-slate-700">
+                <Store className="h-3.5 w-3.5 text-slate-900 shrink-0" />
+                <span>In-Store Exclusive · Zero Online Checkout</span>
               </div>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-[3.35rem] font-extrabold tracking-tight text-slate-950 leading-[1.08]">
+              <h1 className="text-2xl sm:text-5xl lg:text-[3.35rem] font-extrabold tracking-tight text-slate-950 leading-[1.12] sm:leading-[1.08]">
                 Studio-Curated Phone Covers for Your Exact Model.
               </h1>
 
-              <p className="max-w-xl text-base leading-relaxed text-slate-600">
+              <p className="max-w-xl text-sm sm:text-base leading-relaxed text-slate-600">
                 {settings.tagline}. Pick your phone below to browse every
                 available design, save your favorites, and visit{" "}
                 <strong className="font-semibold text-slate-900">
@@ -422,54 +458,54 @@ export function StorefrontClient({
                 for pricing &amp; live fitting.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
                 <a
                   href="#catalog"
-                  className="inline-flex items-center gap-2 rounded-full bg-slate-950 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-slate-950/15 hover:bg-slate-800 transition"
+                  className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-full bg-slate-950 px-4 py-3 sm:px-6 sm:py-3.5 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-slate-950/15 hover:bg-slate-800 transition"
                 >
-                  Browse All Designs
-                  <ArrowRight className="h-4 w-4" />
+                  Browse Designs
+                  <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </a>
                 <a
                   href="#visit-store"
-                  className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-800 hover:border-slate-400 transition"
+                  className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-full border border-slate-200 bg-white px-4 py-3 sm:px-5 sm:py-3.5 text-xs sm:text-sm font-semibold text-slate-800 hover:border-slate-400 transition"
                 >
-                  <MapPin className="h-4 w-4 text-slate-500" />
+                  <MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-500" />
                   Store Location
                 </a>
               </div>
 
               {/* Quick Feature Strip */}
-              <div className="grid grid-cols-3 gap-4 border-t border-slate-100 pt-6">
+              <div className="grid grid-cols-3 gap-2 sm:gap-4 border-t border-slate-100 pt-4 sm:pt-6">
                 <div>
-                  <p className="text-lg font-extrabold text-slate-950">
+                  <p className="text-base sm:text-lg font-extrabold text-slate-950">
                     {covers.length}+
                   </p>
-                  <p className="text-xs text-slate-500">Studio Cover Designs</p>
+                  <p className="text-[11px] sm:text-xs text-slate-500">Cover Designs</p>
                 </div>
                 <div>
-                  <p className="text-lg font-extrabold text-slate-950">
+                  <p className="text-base sm:text-lg font-extrabold text-slate-950">
                     {models.length}+
                   </p>
-                  <p className="text-xs text-slate-500">Phone Models Supported</p>
+                  <p className="text-[11px] sm:text-xs text-slate-500">Phone Models</p>
                 </div>
                 <div>
-                  <p className="text-lg font-extrabold text-slate-950">100%</p>
-                  <p className="text-xs text-slate-500">In-Store Fit &amp; Trial</p>
+                  <p className="text-base sm:text-lg font-extrabold text-slate-950">100%</p>
+                  <p className="text-[11px] sm:text-xs text-slate-500">In-Store Trial</p>
                 </div>
               </div>
             </div>
 
             {/* Right Interactive Phone Model Selector Card */}
             <div className="lg:col-span-6">
-              <div className="rounded-3xl border border-slate-200/90 bg-slate-50/75 p-5 sm:p-6 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.12)]">
-                <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="rounded-2xl sm:rounded-3xl border border-slate-200/90 bg-slate-50/75 p-4 sm:p-6 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.12)]">
+                <div className="flex items-center justify-between gap-2 mb-3 sm:mb-4">
                   <div>
-                    <h2 className="text-base font-bold text-slate-950 flex items-center gap-2">
+                    <h2 className="text-sm sm:text-base font-bold text-slate-950 flex items-center gap-2">
                       <Smartphone className="h-4 w-4 text-slate-700" />
                       Find Covers for Your Phone
                     </h2>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-[11px] sm:text-xs text-slate-500">
                       Tap your brand &amp; model to filter instantly
                     </p>
                   </div>
@@ -477,7 +513,7 @@ export function StorefrontClient({
                     <button
                       type="button"
                       onClick={() => setSelectedModelId(null)}
-                      className="inline-flex items-center gap-1 rounded-full bg-white border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600 hover:text-slate-950 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-full bg-white border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600 hover:text-slate-950 cursor-pointer shrink-0"
                     >
                       Clear
                       <X className="h-3 w-3" />
@@ -486,14 +522,14 @@ export function StorefrontClient({
                 </div>
 
                 {/* Model Search Bar */}
-                <div className="relative mb-4">
+                <div className="relative mb-3 sm:mb-4">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <input
                     type="text"
                     value={heroModelSearch}
                     onChange={(e) => setHeroModelSearch(e.target.value)}
-                    placeholder="Type your model (e.g. iPhone 16 Pro, S24 Ultra, OnePlus 13)..."
-                    className="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-950 focus:outline-none"
+                    placeholder="Type model (e.g. iPhone 16 Pro, S24 Ultra)..."
+                    className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 sm:py-3 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-950 focus:outline-none"
                   />
                   {heroModelSearch && (
                     <button
@@ -508,13 +544,13 @@ export function StorefrontClient({
 
                 {/* Brand Tabs */}
                 {!heroModelSearch && (
-                  <div className="mb-4 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                  <div className="mb-3 sm:mb-4 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
                     {brands.map((brand) => (
                       <button
                         key={brand}
                         type="button"
                         onClick={() => setHeroBrand(brand)}
-                        className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                        className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
                           effectiveHeroBrand === brand
                             ? "bg-slate-950 text-white shadow-sm"
                             : "bg-white border border-slate-200 text-slate-600 hover:border-slate-400"
@@ -526,8 +562,8 @@ export function StorefrontClient({
                   </div>
                 )}
 
-                {/* Model Chips Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
+                {/* Model Chips Grid (2-per-row even on mobile for fast thumb selection) */}
+                <div className="grid grid-cols-2 gap-1.5 sm:gap-2 max-h-52 sm:max-h-60 overflow-y-auto pr-0.5">
                   {heroModels.length === 0 ? (
                     <div className="col-span-2 py-8 text-center text-xs text-slate-500">
                       No matching phone model found.
@@ -543,18 +579,18 @@ export function StorefrontClient({
                           key={model.id}
                           type="button"
                           onClick={() => selectModelAndScroll(model.id)}
-                          className={`flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-left transition cursor-pointer ${
+                          className={`flex items-center justify-between rounded-xl sm:rounded-2xl border px-2.5 py-2 sm:px-3.5 sm:py-2.5 text-left transition cursor-pointer ${
                             isSelected
                               ? "border-slate-950 bg-slate-950 text-white shadow-sm"
                               : "border-slate-200/90 bg-white hover:border-slate-400"
                           }`}
                         >
-                          <div className="min-w-0 pr-2">
-                            <p className="truncate text-xs font-bold">
+                          <div className="min-w-0 pr-1.5">
+                            <p className="truncate text-[11px] sm:text-xs font-bold">
                               {model.name}
                             </p>
                             <p
-                              className={`text-[10px] ${
+                              className={`text-[9px] sm:text-[10px] ${
                                 isSelected ? "text-slate-300" : "text-slate-400"
                               }`}
                             >
@@ -562,7 +598,7 @@ export function StorefrontClient({
                             </p>
                           </div>
                           <span
-                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            className={`shrink-0 rounded-full px-1.5 sm:px-2 py-0.5 text-[10px] font-semibold ${
                               isSelected
                                 ? "bg-white/20 text-white"
                                 : "bg-slate-100 text-slate-600"
@@ -576,8 +612,8 @@ export function StorefrontClient({
                   )}
                 </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-slate-200/80 pt-3.5">
-                  <span className="text-xs text-slate-500">
+                <div className="mt-3 sm:mt-4 flex items-center justify-between border-t border-slate-200/80 pt-3">
+                  <span className="text-[11px] sm:text-xs text-slate-500">
                     Can&apos;t see your model?
                   </span>
                   <button
@@ -598,15 +634,15 @@ export function StorefrontClient({
       {newLaunches.length > 0 && (
         <section
           id="new-launches"
-          className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-14"
+          className="mx-auto w-full max-w-7xl px-3.5 sm:px-6 lg:px-8 py-8 sm:py-14"
         >
-          <div className="flex flex-wrap items-end justify-between gap-4 mb-7">
+          <div className="flex flex-wrap items-end justify-between gap-2 sm:gap-4 mb-4 sm:mb-7">
             <div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-emerald-700">
+              <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-widest text-emerald-700">
                 <Sparkles className="h-3.5 w-3.5" />
                 Fresh In-Store Drops
               </span>
-              <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
+              <h2 className="mt-0.5 sm:mt-1 text-xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
                 New Launches
               </h2>
             </div>
@@ -618,11 +654,11 @@ export function StorefrontClient({
               }}
               className="text-xs font-semibold text-slate-600 hover:text-slate-950 transition cursor-pointer"
             >
-              Sort gallery by newest →
+              Sort by newest →
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
             {newLaunches.slice(0, 4).map((cover) => (
               <CoverCard
                 key={`new-${cover.id}`}
@@ -640,26 +676,26 @@ export function StorefrontClient({
       {/* TOP LIKED COVERS SECTION */}
       <section
         id="top-liked"
-        className="border-y border-slate-200/80 bg-white py-14"
+        className="border-y border-slate-200/80 bg-white py-8 sm:py-14"
       >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-4 mb-7">
+        <div className="mx-auto max-w-7xl px-3.5 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-3 mb-4 sm:mb-7">
             <div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-rose-600">
+              <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-widest text-rose-600">
                 <Flame className="h-3.5 w-3.5" />
                 Customer Favorites
               </span>
-              <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
+              <h2 className="mt-0.5 sm:mt-1 text-xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
                 Top Liked Covers
               </h2>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-xs sm:text-sm text-slate-500">
                 Most loved designs voted by our walk-in shoppers — tap the heart
-                to vote for your favorite.
+                to vote.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
             {topLikedCovers.map((cover, idx) => (
               <CoverCard
                 key={`top-${cover.id}`}
@@ -679,42 +715,42 @@ export function StorefrontClient({
       <section
         id="catalog"
         ref={galleryRef}
-        className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-14"
+        className="mx-auto w-full max-w-7xl px-3.5 sm:px-6 lg:px-8 py-8 sm:py-14"
       >
-        <div className="flex flex-col gap-5 mb-8">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-3.5 sm:gap-5 mb-5 sm:mb-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
+              <h2 className="text-xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
                 {selectedModel
                   ? `Covers for ${selectedModel.name}`
                   : "Explore All Phone Covers"}
               </h2>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-slate-500">
                 {selectedModel
-                  ? `Showing ${filteredCovers.length} studio cover ${
+                  ? `Showing ${filteredCovers.length} ${
                       filteredCovers.length === 1 ? "design" : "designs"
-                    } tailored for ${selectedModel.brand} ${selectedModel.name}.`
-                  : `Showing ${filteredCovers.length} phone cover designs. Select your phone model for exact compatibility.`}
+                    } for ${selectedModel.brand} ${selectedModel.name}.`
+                  : `Showing ${filteredCovers.length} cover designs. Pick your phone model for exact fit.`}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setModelModalOpen(true)}
-                className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:border-slate-950 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:border-slate-950 transition cursor-pointer"
               >
                 <Smartphone className="h-3.5 w-3.5" />
-                {selectedModel ? "Switch Phone Model" : "Filter by Phone Model"}
+                {selectedModel ? "Switch Model" : "Filter by Model"}
               </button>
 
               {selectedModel && (
                 <button
                   type="button"
                   onClick={() => setSelectedModelId(null)}
-                  className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition cursor-pointer"
                 >
-                  All Models
+                  All
                   <X className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -722,14 +758,14 @@ export function StorefrontClient({
           </div>
 
           {/* Search, Style Chips & Sort Bar */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-3xl border border-slate-200 bg-white p-3.5 shadow-sm">
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3 rounded-2xl sm:rounded-3xl border border-slate-200 bg-white p-2.5 sm:p-3.5 shadow-sm">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
               {STYLE_FILTERS.map((style) => (
                 <button
                   key={style}
                   type="button"
                   onClick={() => setActiveStyle(style)}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition cursor-pointer ${
                     activeStyle === style
                       ? "bg-slate-950 text-white"
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -740,19 +776,19 @@ export function StorefrontClient({
               ))}
             </div>
 
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-              <div className="relative flex-1 sm:w-56">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 min-w-0 sm:w-56">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                 <input
                   type="text"
                   value={gallerySearch}
                   onChange={(e) => setGallerySearch(e.target.value)}
-                  placeholder="Search design, color, code..."
-                  className="w-full rounded-full border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
+                  placeholder="Search design, code..."
+                  className="w-full rounded-full border border-slate-200 bg-slate-50 py-2 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
                 />
               </div>
 
-              <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5">
+              <div className="flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1.5">
                 <SlidersHorizontal className="h-3.5 w-3.5 text-slate-400" />
                 <select
                   aria-label="Sort covers"
@@ -763,25 +799,25 @@ export function StorefrontClient({
                   className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer"
                 >
                   <option value="popular">Most Liked</option>
-                  <option value="newest">Newest Launches</option>
+                  <option value="newest">Newest</option>
                 </select>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Cover Grid */}
+        {/* Cover Grid (2 per row on mobile, 4 per row on desktop) */}
         {filteredCovers.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-slate-300 bg-white py-16 px-6 text-center">
-            <Smartphone className="mx-auto h-10 w-10 text-slate-300" />
-            <h3 className="mt-4 text-lg font-bold text-slate-900">
+          <div className="rounded-2xl sm:rounded-3xl border border-dashed border-slate-300 bg-white py-12 sm:py-16 px-5 text-center">
+            <Smartphone className="mx-auto h-9 w-9 text-slate-300" />
+            <h3 className="mt-3 text-base sm:text-lg font-bold text-slate-900">
               No Covers Found for This Filter
             </h3>
-            <p className="mt-1.5 text-sm text-slate-500 max-w-md mx-auto">
+            <p className="mt-1.5 text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
               Try switching to another cover style or clearing your current
               phone model filter — or visit our store as new stock arrives daily!
             </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+            <div className="mt-5 flex flex-wrap justify-center gap-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -804,7 +840,7 @@ export function StorefrontClient({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
             {filteredCovers.map((cover) => (
               <CoverCard
                 key={cover.id}
@@ -824,39 +860,39 @@ export function StorefrontClient({
       {/* VISIT OUR OFFLINE STORE SECTION */}
       <section
         id="visit-store"
-        className="border-t border-slate-200/80 bg-white py-16"
+        className="border-t border-slate-200/80 bg-white py-10 sm:py-16"
       >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-8 rounded-3xl bg-slate-950 p-7 sm:p-11 text-white lg:grid-cols-12 lg:items-center">
-            <div className="lg:col-span-7 space-y-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+        <div className="mx-auto max-w-7xl px-3.5 sm:px-6 lg:px-8">
+          <div className="grid gap-6 sm:gap-8 rounded-2xl sm:rounded-3xl bg-slate-950 p-5 sm:p-11 text-white lg:grid-cols-12 lg:items-center">
+            <div className="lg:col-span-7 space-y-3.5 sm:space-y-4">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] sm:text-xs font-semibold text-emerald-300">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Visit Store for Pricing &amp; Live Fitting
               </span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+              <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
                 Feel the Grip &amp; Fit Before You Buy at {settings.storeName}
               </h2>
-              <p className="text-sm sm:text-base leading-relaxed text-slate-300 max-w-2xl">
+              <p className="text-xs sm:text-base leading-relaxed text-slate-300 max-w-2xl">
                 We showcase our cover designs online so you can pick your
                 favorites before walking in. Pricing and purchases happen
                 exclusively offline at our store counter — simply show your
                 liked designs or Design Code!
               </p>
 
-              <div className="grid sm:grid-cols-2 gap-4 pt-3 text-sm text-slate-200">
+              <div className="grid sm:grid-cols-2 gap-3.5 sm:gap-4 pt-2 text-sm text-slate-200">
                 <div className="flex items-start gap-2.5">
-                  <MapPin className="h-4 w-4 shrink-0 text-emerald-400 mt-1" />
+                  <MapPin className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
                   <div>
-                    <p className="font-semibold text-white">Store Address</p>
+                    <p className="font-semibold text-white text-xs sm:text-sm">Store Address</p>
                     <p className="text-xs text-slate-300 mt-0.5">
                       {settings.address}, {settings.city}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
-                  <Clock className="h-4 w-4 shrink-0 text-emerald-400 mt-1" />
+                  <Clock className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
                   <div>
-                    <p className="font-semibold text-white">Opening Hours</p>
+                    <p className="font-semibold text-white text-xs sm:text-sm">Opening Hours</p>
                     <p className="text-xs text-slate-300 mt-0.5">
                       {settings.hours}
                     </p>
@@ -865,15 +901,15 @@ export function StorefrontClient({
               </div>
             </div>
 
-            <div className="lg:col-span-5 flex flex-col gap-3 rounded-2xl bg-white/5 border border-white/10 p-6">
-              <p className="text-xs font-semibold uppercase tracking-widest text-slate-400">
+            <div className="lg:col-span-5 flex flex-col gap-2.5 sm:gap-3 rounded-2xl bg-white/5 border border-white/10 p-4 sm:p-6">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
                 Quick Store Actions
               </p>
               <a
                 href={settings.mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3.5 text-sm font-bold text-slate-950 hover:bg-slate-100 transition"
+                className="flex items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 sm:px-5 sm:py-3.5 text-xs sm:text-sm font-bold text-slate-950 hover:bg-slate-100 transition"
               >
                 <MapPin className="h-4 w-4" />
                 Open Google Maps Directions
@@ -882,20 +918,31 @@ export function StorefrontClient({
                 href={whatsappStoreUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-5 py-3.5 text-sm font-bold text-white hover:bg-emerald-600 transition"
+                className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 sm:px-5 sm:py-3.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-600 transition"
               >
                 <MessageCircle className="h-4 w-4" />
                 Message Store on WhatsApp
               </a>
-              <div className="flex items-center justify-between pt-2 text-xs text-slate-300">
-                <span className="inline-flex items-center gap-1.5">
-                  <Phone className="h-3.5 w-3.5" />
-                  {settings.phone}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <AtSign className="h-3.5 w-3.5" />
-                  {settings.instagram}
-                </span>
+              <div className="flex items-center justify-between gap-3 pt-1.5 text-xs text-slate-300">
+                <a
+                  href={`tel:${settings.phone.replace(/\s+/g, "")}`}
+                  className="inline-flex items-center gap-1.5 hover:text-white transition truncate"
+                >
+                  <Phone className="h-3.5 w-3.5 shrink-0" />
+                  <span>{settings.phone}</span>
+                </a>
+                {instagramHref && (
+                  <a
+                    href={instagramHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Open Instagram"
+                    title="Follow us on Instagram"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-gradient-to-tr hover:from-amber-500 hover:via-rose-500 hover:to-purple-600 transition"
+                  >
+                    <InstagramIcon className="h-4 w-4" />
+                  </a>
+                )}
               </div>
             </div>
           </div>
@@ -903,14 +950,26 @@ export function StorefrontClient({
       </section>
 
       {/* Footer */}
-      <footer className="mt-auto border-t border-slate-200 bg-[#FAFAFA] py-8">
-        <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 text-xs text-slate-500">
-          <p>
+      <footer className="mt-auto border-t border-slate-200 bg-[#FAFAFA] py-6 sm:py-8">
+        <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 text-xs text-slate-500">
+          <p className="text-center sm:text-left">
             © {new Date().getFullYear()} {settings.storeName} · Phone Covers
             Showroom Catalog
           </p>
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-4">
             <span>{settings.city}</span>
+            {instagramHref && (
+              <a
+                href={instagramHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Open Instagram"
+                title="Instagram"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:text-rose-600 transition"
+              >
+                <InstagramIcon className="h-4 w-4" />
+              </a>
+            )}
             <Link
               href="/admin"
               className="inline-flex items-center gap-1 font-semibold text-slate-600 hover:text-slate-950 transition"
